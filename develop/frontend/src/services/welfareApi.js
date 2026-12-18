@@ -1,8 +1,4 @@
-import {
-  mockSeniors,
-  findSeniorById,
-  findBenefitById,
-} from '../data/mockWelfareData.js';
+import { mockSeniors, findSeniorById, findBenefitById } from '../data/mockWelfareData.js';
 
 /* ------------------------------------------------------------------ */
 /* 기존 유지 API (unchanged)                                            */
@@ -14,31 +10,41 @@ export function simulateNetworkDelay(delayMs = 250) {
   });
 }
 
-export async function fetchSeniors() {
-  await simulateNetworkDelay();
-  return {
-    success: true,
-    seniors: mockSeniors,
-  };
+export function fetchSeniors() {
+  return Promise.all(
+    mockSeniors.map((senior) =>
+      fetchBenefits(senior, false).then((benefits) => ({
+        ...senior,
+        benefits,
+        recommendedBenefits: benefits,
+      })),
+    ),
+  ).then((seniors) => ({ success: true, seniors }));
 }
 
-export async function fetchBenefits(seniorId) {
-  await simulateNetworkDelay();
-  const senior = findSeniorById(seniorId);
-  if (!senior) {
-    return {
-      success: false,
-      errorCode: 'SENIOR_NOT_FOUND',
-      message: '해당 어르신 정보를 찾을 수 없습니다.',
-    };
-  }
-  return {
-    success: true,
-    senior,
-    benefits: senior.recommendedBenefits,
-  };
+export function fetchBenefits(senior, complexCare = false) {
+  const gradeMatch = String(senior?.careGrade || '').match(/(\d)\s*등급/);
+  const grade = gradeMatch ? gradeMatch[1] : '0';
+  const url =
+    `/api/benefits?grade=${encodeURIComponent(grade)}` +
+    `&complexCare=${complexCare ? 'true' : 'false'}`;
+  return fetch(url, { headers: { Accept: 'application/json' } })
+    .then((res) =>
+      res.ok ? res.json() : Promise.reject(new Error('신청 가능한 서류를 불러오지 못했어요.')),
+    )
+    .then((list) => (Array.isArray(list) ? list : []))
+    .then((list) =>
+      list.map((b) => ({
+        ...b,
+        summary: b.summary ?? b.description ?? '',
+        ontologyReasons: [b.reason],
+        supportDetail: [b.holdCondition, b.blockCondition].join(' · '),
+      })),
+    );
 }
-
+/**
+ * @param {{ expectedSeniorId?: string, simulateMismatch?: boolean }} [options]
+ */
 export async function scanIdCardOcr({ expectedSeniorId, simulateMismatch = false } = {}) {
   await simulateNetworkDelay(400);
   const senior = findSeniorById(expectedSeniorId);
@@ -80,6 +86,9 @@ export async function scanIdCardOcr({ expectedSeniorId, simulateMismatch = false
   };
 }
 
+/**
+ * @param {{ seniorId?: string, benefitId?: string, simulateFailure?: boolean }} [options]
+ */
 export async function verifyFaceAndIntent({ seniorId, benefitId, simulateFailure = false } = {}) {
   await simulateNetworkDelay(500);
 
@@ -134,8 +143,33 @@ function resolveMaskedRrn(explicit, senior, ocrData) {
   return maskRrnValue(ocrData?.rrn || senior?.rrn || senior?.residentNumber);
 }
 
+/**
+ * @typedef {object} WelfareDoc
+ * @property {string} [documentId]
+ * @property {string} [seniorId]
+ * @property {string} [benefitId]
+ * @property {string} [applicantName]
+ * @property {string} [maskedRrn]
+ * @property {string} [address]
+ * @property {string} [benefitTitle]
+ * @property {string} [recipientOrg]
+ * @property {string} [destinationAgency]
+ * @property {string} [recipientFaxNumber]
+ * @property {number} [pageCount]
+ * @property {string} [guardianName]
+ * @property {string} [guardianPhone]
+ * @property {string} [seniorName]
+ * @property {string} [auditHash]
+ * @property {string} [pdfUrl]
+ * @property {string} [voiceConsentAt]
+ * @property {string} [signatureDataUrl]
+ * @property {string} [createdAt]
+ * @property {any} [senior]
+ * @property {any} [benefit]
+ */
+
 function buildAuditPayloadText(doc = {}) {
-  const safe = doc && typeof doc === 'object' ? doc : {};
+  const safe = /** @type {WelfareDoc} */ (doc && typeof doc === 'object' ? doc : {});
   return [
     safe.documentId,
     safe.seniorId,
@@ -179,11 +213,9 @@ export function fallbackDeterministicHex64(input) {
 /* ------------------------------------------------------------------ */
 
 export async function computeAuditHash(payloadText) {
-  const text =
-    typeof payloadText === 'string' ? payloadText : JSON.stringify(payloadText ?? '');
+  const text = typeof payloadText === 'string' ? payloadText : JSON.stringify(payloadText ?? '');
   try {
-    const subtle =
-      typeof window !== 'undefined' ? window?.crypto?.subtle : undefined;
+    const subtle = typeof window !== 'undefined' ? window?.crypto?.subtle : undefined;
     if (!subtle || typeof subtle.digest !== 'function') {
       throw new Error('SubtleCrypto unavailable');
     }
@@ -197,305 +229,18 @@ export async function computeAuditHash(payloadText) {
 }
 
 /* ------------------------------------------------------------------ */
-/* 3. HTML 이스케이프                                                   */
+/* 시연 화면 기본 정보                                                   */
 /* ------------------------------------------------------------------ */
 
-export function escapeHtml(value) {
-  return String(value ?? '').replace(/[&<>"']/g, (ch) => htmlEscapeMap[ch]);
-}
-
-/* ------------------------------------------------------------------ */
-/* 4. 인쇄용 2페이지 A4 문서 HTML                                       */
-/* ------------------------------------------------------------------ */
-
-export function buildApplicationDocumentHtml(doc = {}) {
-  const safe = doc && typeof doc === 'object' ? doc : {};
-
-  const applicantName = escapeHtml(safe.applicantName || '-');
-  const maskedRrn = escapeHtml(safe.maskedRrn || '-');
-  const address = escapeHtml(safe.address || '-');
-  const benefitTitle = escapeHtml(safe.benefitTitle || '-');
-  const recipientOrg = escapeHtml(
-    safe.recipientOrg || '관할 주민센터 복지민원실',
-  );
-  const voiceConsentAt = escapeHtml(safe.voiceConsentAt || '-');
-  const auditHash = escapeHtml(safe.auditHash || '');
-  const documentType = escapeHtml(safe.documentType || '주민등록증');
-
-  const signatureDataUrl =
-    typeof safe.signatureDataUrl === 'string' &&
-    safe.signatureDataUrl.startsWith('data:')
-      ? safe.signatureDataUrl
-      : '';
-
-  const row = (label, value) =>
-    `<tr><th>${escapeHtml(label)}</th><td>${escapeHtml(value ?? '-')}</td></tr>`;
-
-  return `<!DOCTYPE html>
-<html lang="ko">
-<head>
-<meta charset="utf-8" />
-<title>사회보장급여(복지) 본인 직접 신청서</title>
-<style>
-  @page { size: A4; margin: 0; }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0;
-    background: #e5e7eb;
-    color: #111827;
-    font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
-  }
-  .page {
-    position: relative;
-    width: 210mm;
-    min-height: 297mm;
-    padding: 20mm 18mm;
-    margin: 0 auto 8mm;
-    background: #ffffff;
-    page-break-after: always;
-    break-after: page;
-  }
-  .page:last-child { page-break-after: auto; break-after: auto; }
-  .doc-header { text-align: center; margin-bottom: 14mm; }
-  .doc-header h1 {
-    margin: 0 0 6px;
-    font-size: 22px;
-    letter-spacing: 1px;
-    border-bottom: 2px solid #111827;
-    display: inline-block;
-    padding-bottom: 6px;
-  }
-  .doc-header .subtitle { margin: 0; font-size: 12px; color: #4b5563; }
-  .badge {
-    display: inline-block;
-    padding: 3px 10px;
-    border: 1px solid #9ca3af;
-    border-radius: 999px;
-    font-size: 11px;
-    color: #374151;
-    margin-top: 8px;
-  }
-  table.info { width: 100%; border-collapse: collapse; font-size: 13px; }
-  table.info th,
-  table.info td {
-    border: 1px solid #9ca3af;
-    padding: 9px 11px;
-    text-align: left;
-    vertical-align: top;
-    word-break: break-all;
-  }
-  table.info th {
-    width: 32%;
-    background: #f3f4f6;
-    font-weight: 600;
-    color: #374151;
-  }
-  .section-title {
-    margin: 14mm 0 6px;
-    font-size: 14px;
-    font-weight: 700;
-    color: #111827;
-  }
-  .signature-box {
-    margin-top: 8px;
-    min-height: 34mm;
-    border: 1px dashed #9ca3af;
-    border-radius: 6px;
-    padding: 8px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .signature-box img { max-height: 30mm; max-width: 100%; object-fit: contain; }
-  .signature-empty { font-size: 12px; color: #9ca3af; }
-  .audit {
-    margin-top: 12mm;
-    padding: 10px 12px;
-    border: 1px solid #d1d5db;
-    background: #f9fafb;
-    border-radius: 6px;
-    font-size: 11px;
-    color: #374151;
-    word-break: break-all;
-  }
-  .audit strong { display: block; margin-bottom: 4px; color: #111827; font-size: 12px; }
-  .notice {
-    margin-top: 10mm;
-    padding: 10px 12px;
-    border-left: 4px solid #2563eb;
-    background: #eff6ff;
-    font-size: 12px;
-    color: #1e3a8a;
-    line-height: 1.6;
-  }
-  .footer {
-    position: absolute;
-    bottom: 12mm;
-    left: 18mm;
-    right: 18mm;
-    text-align: center;
-    font-size: 10px;
-    color: #9ca3af;
-  }
-</style>
-</head>
-<body>
-  <section class="page">
-    <div class="doc-header">
-      <h1>사회보장급여(복지) 본인 직접 신청서</h1>
-      <p class="subtitle">사회보장급여의 이용·제공 및 수급권자 발굴에 관한 법률 제9조에 따른 신청</p>
-      <span class="badge">1/2 신청서 (서명 포함)</span>
-    </div>
-    <table class="info">
-      <tbody>
-        ${row('신청인 성명', safe.applicantName || '-')}
-        ${row('주민등록번호', safe.maskedRrn || '-')}
-        ${row('주소', safe.address || '-')}
-        ${row('신청 급여', safe.benefitTitle || '-')}
-        ${row('접수 기관', safe.recipientOrg || '관할 주민센터 복지민원실')}
-        ${row('음성 동의 일시', safe.voiceConsentAt || '-')}
-        ${row('감사 해시', safe.auditHash || '-')}
-      </tbody>
-    </table>
-    <p class="section-title">신청인 서명</p>
-    <div class="signature-box">
-      ${signatureDataUrl ? `<img src="${signatureDataUrl}" alt="신청인 서명" />` : '<span class="signature-empty">서명 없음</span>'}
-    </div>
-    <div class="audit">
-      <strong>문서 무결성 감사 해시 (SHA-256 / 결정적 폴백)</strong>
-      ${auditHash || 'N/A'}
-    </div>
-    <div class="footer">사회보장급여(복지) 본인 직접 신청서 · 페이지 1/2</div>
-  </section>
-
-  <section class="page">
-    <div class="doc-header">
-      <h1>신분증 사본 (뒷자리 마스킹)</h1>
-      <p class="subtitle">본인 확인용 신분증 사본</p>
-      <span class="badge">2/2 신분증 사본 (뒷자리 마스킹)</span>
-    </div>
-    <table class="info">
-      <tbody>
-        ${row('증명서 종류', safe.documentType || '주민등록증')}
-        ${row('성명', safe.applicantName || '-')}
-        ${row('주민등록번호', safe.maskedRrn || '-')}
-        ${row('주소', safe.address || '-')}
-      </tbody>
-    </table>
-    <div class="notice">
-      주민등록번호 뒷자리는 법령에 따라 자동 마스킹 처리되었습니다.
-    </div>
-    <div class="footer">신분증 사본 · 페이지 2/2</div>
-  </section>
-</body>
-</html>`;
-}
-
-/* ------------------------------------------------------------------ */
-/* 5. Blob URL 생성                                                     */
-/* ------------------------------------------------------------------ */
-
-export function createHtmlBlobUrl(htmlContent) {
-  try {
-    if (typeof Blob === 'undefined' || typeof URL === 'undefined' || !URL.createObjectURL) {
-      return '';
-    }
-    return URL.createObjectURL(
-      new Blob([htmlContent ?? ''], { type: 'text/html;charset=utf-8' }),
-    );
-  } catch {
-    return '';
-  }
-}
-
-/* ------------------------------------------------------------------ */
-/* 내부: 문서 객체 조립 (동기)                                           */
-/* ------------------------------------------------------------------ */
-
-function assembleApplicationDocument(input = {}) {
-  const {
-    documentId,
-    createdAt,
-    seniorId,
-    benefitId,
-    applicantName,
-    maskedRrn,
-    address,
-    documentType,
-    benefitTitle,
-    benefitSummary,
-    recipientOrg,
-    recipientFaxNumber,
-    guardianName,
-    guardianPhone,
-    signatureDataUrl,
-    voiceConsentAt,
-    auditHash,
-  } = input;
-
-  const base = {
-    documentId: documentId || `WF-${Date.now().toString(36).toUpperCase()}`,
-    createdAt: createdAt || new Date().toISOString(),
-    seniorId: seniorId || '',
-    benefitId: benefitId || '',
-    applicantName: applicantName || '',
-    maskedRrn: maskedRrn || '-',
-    address: address || '',
-    documentType: documentType || '주민등록증',
-    benefitTitle: benefitTitle || '',
-    benefitSummary: benefitSummary || '',
-    recipientOrg: recipientOrg || '관할 주민센터 복지민원실',
-    recipientFaxNumber: recipientFaxNumber || '02-000-0000',
-    guardianName: guardianName || '',
-    guardianPhone: guardianPhone || '',
-    signatureDataUrl: signatureDataUrl || '',
-    voiceConsentAt: voiceConsentAt || '',
-    auditHash: auditHash || '',
-    pageCount: 2,
-  };
-
-  const pages = [
-    {
-      pageNumber: 1,
-      key: 'applicationForm',
-      title: '복지 신청서',
-      badgeLabel: '1/2 신청서 (서명 포함)',
-      rows: [
-        { label: '신청인 성명', value: base.applicantName },
-        { label: '주민등록번호', value: base.maskedRrn },
-        { label: '주소', value: base.address },
-        { label: '신청 급여', value: base.benefitTitle },
-        { label: '접수 기관', value: base.recipientOrg },
-        { label: '음성 동의 일시', value: base.voiceConsentAt },
-        { label: '감사 해시', value: base.auditHash },
-      ],
-      signatureDataUrl: base.signatureDataUrl,
-      voiceConsentAt: base.voiceConsentAt,
-      auditHash: base.auditHash,
-    },
-    {
-      pageNumber: 2,
-      key: 'maskedIdCopy',
-      title: '마스킹 신분증 사본',
-      badgeLabel: '2/2 신분증 사본 (뒷자리 마스킹)',
-      documentType: base.documentType,
-      holderName: base.applicantName,
-      maskedRrn: base.maskedRrn,
-      address: base.address,
-      maskingNote: '주민등록번호 뒷자리 자동 마스킹 완료',
-    },
-  ];
-
-  const htmlContent = buildApplicationDocumentHtml(base);
-  const pdfUrl = createHtmlBlobUrl(htmlContent);
-
-  return { ...base, pages, htmlContent, pdfUrl };
-}
-
-/* ------------------------------------------------------------------ */
-/* 6. 동기 폴백 문서 (데모 7/8단계 안전)                                */
-/* ------------------------------------------------------------------ */
-
+/**
+ * @param {{
+ *   senior?: any,
+ *   benefit?: any,
+ *   ocrData?: any,
+ *   signatureDataUrl?: string,
+ *   voiceConsentAt?: string
+ * }} [options]
+ */
 export function createFallbackApplicationDocument({
   senior,
   benefit,
@@ -505,9 +250,7 @@ export function createFallbackApplicationDocument({
 } = {}) {
   const resolvedSenior = senior || mockSeniors[0] || {};
   const resolvedBenefit =
-    benefit ||
-    (resolvedSenior?.recommendedBenefits && resolvedSenior.recommendedBenefits[0]) ||
-    {};
+    benefit || (resolvedSenior?.recommendedBenefits && resolvedSenior.recommendedBenefits[0]) || {};
 
   const createdAt = new Date().toISOString();
   const documentId = `WF-${Date.now().toString(36).toUpperCase()}`;
@@ -522,16 +265,14 @@ export function createFallbackApplicationDocument({
     address: resolvedSenior?.address || ocrData?.address || '',
     benefitTitle: resolvedBenefit?.title || resolvedBenefit?.name || '',
     recipientOrg:
-      resolvedBenefit?.agencyName ||
-      resolvedSenior?.communityCenter ||
-      '관할 주민센터 복지민원실',
+      resolvedBenefit?.agencyName || resolvedSenior?.communityCenter || '관할 주민센터 복지민원실',
     voiceConsentAt: voiceConsentAt || new Date().toISOString(),
     signatureDataUrl,
   };
 
   const auditHash = fallbackDeterministicHex64(buildAuditPayloadText(draft));
 
-  return assembleApplicationDocument({
+  return {
     ...draft,
     documentType: '주민등록증',
     benefitSummary: resolvedBenefit?.summary || resolvedBenefit?.description || '',
@@ -539,11 +280,11 @@ export function createFallbackApplicationDocument({
     guardianName: resolvedSenior?.guardianName || '',
     guardianPhone: resolvedSenior?.guardianPhone || '',
     auditHash,
-  });
+  };
 }
 
 /* ------------------------------------------------------------------ */
-/* 7. PDF(HTML) 문서 생성                                               */
+/* 7. PDF 문서 생성                                               */
 /* ------------------------------------------------------------------ */
 
 export async function generateApplicationPdf(payload = {}) {
@@ -558,11 +299,9 @@ export async function generateApplicationPdf(payload = {}) {
 
   const resolvedSenior = senior || mockSeniors[0] || {};
   const resolvedBenefit =
-    benefit ||
-    (resolvedSenior?.recommendedBenefits && resolvedSenior.recommendedBenefits[0]) ||
-    {};
+    benefit || (resolvedSenior?.recommendedBenefits && resolvedSenior.recommendedBenefits[0]) || {};
 
-  await simulateNetworkDelay(300);
+
 
   const createdAt = new Date().toISOString();
   const documentId = `WF-${Date.now().toString(36).toUpperCase()}`;
@@ -579,9 +318,7 @@ export async function generateApplicationPdf(payload = {}) {
     benefitTitle: resolvedBenefit?.title || resolvedBenefit?.name || '',
     benefitSummary: resolvedBenefit?.summary || resolvedBenefit?.description || '',
     recipientOrg:
-      benefit?.agencyName ||
-      resolvedSenior?.communityCenter ||
-      '관할 주민센터 복지민원실',
+      benefit?.agencyName || resolvedSenior?.communityCenter || '관할 주민센터 복지민원실',
     recipientFaxNumber: '02-000-0000',
     guardianName: resolvedSenior?.guardianName || '',
     guardianPhone: resolvedSenior?.guardianPhone || '',
@@ -591,7 +328,23 @@ export async function generateApplicationPdf(payload = {}) {
 
   const auditHash = await computeAuditHash(buildAuditPayloadText(base));
 
-  return assembleApplicationDocument({ ...base, auditHash });
+  return fetch(`/api/pdf/${benefit.formType}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload.body),
+  })
+    .then((res) => {
+      if (!res.ok) throw new Error('PDF 생성에 실패했어요.');
+      const ct = res.headers.get('content-type') || '';
+      if (!ct.toLowerCase().includes('pdf')) throw new Error('PDF 응답이 아니에요.');
+      return res.blob();
+    })
+    .then((blob) => ({
+      ...base,
+      auditHash,
+      pageCount: benefit.pageCount,
+      pdfUrl: URL.createObjectURL(blob),
+    }));
 }
 
 /* ------------------------------------------------------------------ */
@@ -599,115 +352,29 @@ export async function generateApplicationPdf(payload = {}) {
 /* ------------------------------------------------------------------ */
 
 export function downloadApplicationDocument(doc) {
-  const safeDoc = doc && typeof doc === 'object' ? doc : {};
-  const htmlContent = safeDoc.htmlContent || buildApplicationDocumentHtml(safeDoc);
-  const url = createHtmlBlobUrl(htmlContent);
-  if (!url || typeof document === 'undefined') return '';
-
-  try {
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = `복지신청서_${safeDoc.applicantName || '신청인'}.html`;
-    anchor.rel = 'noopener';
-    anchor.style.display = 'none';
-    document.body.appendChild(anchor);
-    anchor.click();
-    document.body.removeChild(anchor);
-    setTimeout(() => {
-      try {
-        URL.revokeObjectURL(url);
-      } catch {
-        /* noop */
-      }
-    }, 4000);
-    return url;
-  } catch {
-    return '';
-  }
+  if (!doc || !doc.pdfUrl) return;
+  const a = document.createElement('a');
+  a.href = doc.pdfUrl;
+  a.download = (doc.fileName || 'application') + '.pdf';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
 }
-
-/* ------------------------------------------------------------------ */
-/* 9. 인쇄                                                              */
-/* ------------------------------------------------------------------ */
 
 export function printApplicationDocument(doc) {
-  if (typeof document === 'undefined') return false;
-
-  const safeDoc = doc && typeof doc === 'object' ? doc : {};
-  const htmlContent = safeDoc.htmlContent || buildApplicationDocumentHtml(safeDoc);
-
-  try {
-    const iframe = document.createElement('iframe');
-    iframe.setAttribute('aria-hidden', 'true');
-    iframe.style.position = 'fixed';
-    iframe.style.right = '0';
-    iframe.style.bottom = '0';
-    iframe.style.width = '0';
-    iframe.style.height = '0';
-    iframe.style.border = '0';
-    iframe.style.visibility = 'hidden';
-    document.body.appendChild(iframe);
-
-    const frameWindow = iframe.contentWindow;
-    const frameDoc = frameWindow?.document;
-    if (!frameDoc) throw new Error('iframe document unavailable');
-
-    frameDoc.open();
-    frameDoc.write(htmlContent);
-    frameDoc.close();
-
-    const triggerPrint = () => {
-      try {
-        frameWindow.focus();
-        frameWindow.print();
-      } catch {
-        try {
-          window.print();
-        } catch {
-          /* noop */
-        }
-      } finally {
-        setTimeout(() => {
-          try {
-            document.body.removeChild(iframe);
-          } catch {
-            /* noop */
-          }
-        }, 1500);
-      }
-    };
-
-    if (frameDoc.readyState === 'complete') {
-      setTimeout(triggerPrint, 250);
-    } else {
-      iframe.onload = () => setTimeout(triggerPrint, 250);
-    }
-    return true;
-  } catch {
-    try {
-      window.print();
-      return true;
-    } catch {
-      return false;
-    }
-  }
+  if (!doc || !doc.pdfUrl) return;
+  const w = window.open(doc.pdfUrl, '_blank', 'noopener,noreferrer');
+  if (w) w.focus();
 }
-
-/* ------------------------------------------------------------------ */
-/* 10. 팩스 전송 + 보호자 알림                                          */
-/* ------------------------------------------------------------------ */
-
 export async function sendFaxAndNotifyGuardian(doc = {}, options = {}) {
   const { simulateBusy = false, onProgress } = options || {};
-  const safeDoc = doc && typeof doc === 'object' ? doc : {};
+  const safeDoc = /** @type {WelfareDoc} */ (doc && typeof doc === 'object' ? doc : {});
 
   const seniorFromId = safeDoc.seniorId ? findSeniorById(safeDoc.seniorId) : null;
   const senior = safeDoc.senior || seniorFromId || mockSeniors[0] || {};
 
   const benefitFromId =
-    senior?.id && safeDoc.benefitId
-      ? findBenefitById(senior.id, safeDoc.benefitId)
-      : null;
+    senior?.id && safeDoc.benefitId ? findBenefitById(senior.id, safeDoc.benefitId) : null;
   const benefit =
     safeDoc.benefit ||
     benefitFromId ||
@@ -726,8 +393,7 @@ export async function sendFaxAndNotifyGuardian(doc = {}, options = {}) {
   const guardianName = safeDoc.guardianName || senior?.guardianName || '';
   const guardianPhone = safeDoc.guardianPhone || senior?.guardianPhone || '';
   const seniorName = safeDoc.seniorName || safeDoc.applicantName || senior?.name || '';
-  const benefitTitle =
-    safeDoc.benefitTitle || benefit?.title || benefit?.name || '';
+  const benefitTitle = safeDoc.benefitTitle || benefit?.title || benefit?.name || '';
 
   const auditHash =
     safeDoc.auditHash ||
@@ -744,13 +410,13 @@ export async function sendFaxAndNotifyGuardian(doc = {}, options = {}) {
     }
   };
 
-  emitProgress(0, 0, 2);
+  emitProgress(0, 0, pageCount);
   await simulateNetworkDelay(1200);
 
-  emitProgress(1, 0, 2);
+  emitProgress(1, 0, pageCount);
   await simulateNetworkDelay(1200);
 
-  emitProgress(2, 0, 2);
+  emitProgress(2, 0, pageCount);
   await simulateNetworkDelay(1200);
 
   if (simulateBusy) {
@@ -761,10 +427,10 @@ export async function sendFaxAndNotifyGuardian(doc = {}, options = {}) {
     };
   }
 
-  emitProgress(3, 1, 2);
+  emitProgress(3, 1, pageCount);
   await simulateNetworkDelay(1200);
 
-  emitProgress(3, 2, 2);
+  emitProgress(3, pageCount, pageCount);
   await simulateNetworkDelay(400);
 
   const transmittedAt = new Date().toISOString();

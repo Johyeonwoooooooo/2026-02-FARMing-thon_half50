@@ -62,8 +62,14 @@ export default function App() {
   const faxRunIdRef = useRef(0);
   const faxNavTimerRef = useRef(null);
 
+  useEffect(() => {
+    return () => {
+      applicationDoc?.documents?.forEach((doc) => URL.revokeObjectURL(doc.pdfUrl));
+    };
+  }, [applicationDoc]);
+
   const activeSenior = selectedSenior || mockSeniors[0];
-  const activeBenefit = selectedBenefit || activeSenior.recommendedBenefits[0];
+  const activeBenefit = selectedBenefit || activeSenior.recommendedBenefits?.[0] || {};
 
   const activeOcrData = useMemo(
     () =>
@@ -177,10 +183,10 @@ export default function App() {
       '3': `${activeSenior.name} 어르신의 신분증을 네모 칸에 맞춰주세요. 빛이 반사되지 않게 들어주세요.`,
       '4': '휴대폰을 누운 어르신 눈앞 약 30센티미터 높이에 들어주세요.',
       '5': `${activeSenior.name} 어르신 얼굴을 화면에 맞추고, 어르신께서 직접 신청 의사를 말씀하실 수 있게 도와주세요.`,
-      '5-B': `본인 신청 의사가 확인되지 않아 신청을 중단했어요. 보호자 ${activeSenior.guardianName} 님께 신청 시도 및 중단 알림을 보냈습니다.`,
-      '6': '어르신 손가락으로 아래 네모 칸에 서명하실 수 있게 휴대폰을 대주세요.',
-      '7': '서류가 완성되었어요. 내용을 확인한 뒤 아래 버튼을 눌러 팩스를 보내주세요.',
-      '8': `${activeSenior.name} 어르신의 ${activeBenefit.title} 팩스 신청이 완료되었어요. 보호자 ${activeSenior.guardianName} 님께 완료 알림을 보냈습니다.`,
+      '5-B': `본인 신청 의사가 확인되지 않아 신청을 중단했어요. 보호자 ${activeSenior.guardianName} 님께 신청 시도 및 중단 알림을 보내는 시연입니다.`,
+      '6': '서명 전 내용을 확인한 후 서명하실 수 있게 도와주세요.',
+      '7': '서류가 완성되었어요. 내용을 확인한 뒤 아래 버튼을 눌러 모의 팩스 전송을 진행해 주세요.',
+      '8': `${activeSenior.name} 어르신의 ${activeBenefit.title} 모의 팩스 전송이 끝났어요. 보호자 ${activeSenior.guardianName} 님께 완료 알림을 보내는 시연입니다.`,
     }),
     [activeSenior.name, activeSenior.guardianName, activeBenefit.title],
   );
@@ -288,6 +294,10 @@ export default function App() {
 
   const handleStartApplication = useCallback(
     (benefit) => {
+      setApplicationDoc(null);
+      setReceipt(null);
+      setOcrData(null);
+      setVoiceConsentAt(null);
       if (benefit) setSelectedBenefit(benefit);
       goToStep('3');
     },
@@ -368,7 +378,7 @@ export default function App() {
       if (faxRunIdRef.current !== currentRunId) return;
 
       if (result?.success) {
-        setFaxProgress({ activeStepIndex: 3, completedSteps: 4, pageSent: 2 });
+        setFaxProgress({ activeStepIndex: 3, completedSteps: 4, pageSent: result.pageCount });
         faxNavTimerRef.current = setTimeout(() => {
           if (faxRunIdRef.current !== currentRunId) return;
           handleFaxComplete(result);
@@ -381,7 +391,11 @@ export default function App() {
     [activeApplicationDoc, handleFaxComplete],
   );
 
-  const handleReturnToList = useCallback(() => goToStep('1'), [goToStep]);
+  const handleReturnToList = useCallback(() => {
+    setApplicationDoc(null);
+    setReceipt(null);
+    goToStep('1');
+  }, [goToStep]);
 
   const handleBack = useCallback(
     (target) => {

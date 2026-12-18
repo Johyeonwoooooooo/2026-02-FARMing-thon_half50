@@ -2,10 +2,10 @@ import { Volume2 } from 'lucide-react';
 
 export function CaregiverGuideBanner({
   message,
-  children,
+  children = null,
   icon = null,
   className = '',
-  style,
+  style = undefined,
 }) {
   return (
     <div

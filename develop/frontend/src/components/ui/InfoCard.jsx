@@ -1,4 +1,4 @@
-export function InfoCard({ title, summary, children, className = '', style }) {
+export function InfoCard({ title = '', summary = '', children = null, className = '', style = undefined }) {
   return (
     <div style={style} className={`bg-[#F2F4F6] rounded-[20px] p-5 ${className}`}>
       {title && (

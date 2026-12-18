@@ -1,0 +1,22 @@
+{
+  "category": "physicalChange",
+  "applicant": {
+    "name": "김영숙",
+    "birthDate": "1945-03-15",
+    "residentId": "450315-2012345",
+    "address": "서울특별시 종로구 사직로 161, 102동 304호",
+    "actualAddress": null,
+    "phone": "02-734-1234",
+    "mobile": "010-4521-8890",
+    "email": "youngsook.kim@example.kr",
+    "longtermCareNumber": "L2403151234",
+    "longtermCareGrade": "3등급"
+  },
+  "representative": null,
+  "physicalChangeItem": "성인용 보행기(롤레이터), 안전손잡이(욕실용)",
+  "physicalChangeReason": "최근 무릎 관절염 악화 및 보행 불안정으로 실내외 낙상 위험이 증가하여 추가 복지용구 지원이 필요합니다.",
+  "applicationDate": "2026-12-18",
+  "signerRole": "applicant",
+  "signerName": "김영숙",
+  "signatureImage": null
+}
