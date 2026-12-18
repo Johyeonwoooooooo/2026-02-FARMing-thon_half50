@@ -1,0 +1,393 @@
+@prefix : <http://example.org/welfare-ontology#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<http://example.org/welfare-ontology> rdf:type owl:Ontology ;
+    rdfs:label "3종 서식 기준 복지 행정 3축 온톨로지 v3 (자동추론 보완판)"@ko ;
+    rdfs:comment "v2의 PDF 실측 메타데이터에 더해, 수급자 상태-서식 직접 연결, RiskState-RoutingCase-WelfareForm 완전 연결, 숫자 기반 조건 필터(등급/연령)를 추가한 자동 판정용 온톨로지"@ko .
+
+#################################################################
+#    Object Properties (그래프 관계 Edge 정의)
+#################################################################
+
+:TRIGGERS rdf:type owl:ObjectProperty ;
+    rdfs:domain :ObservedChange ;
+    rdfs:range :WelfareForm ;
+    rdfs:label "TRIGGERS (유발)"@ko .
+
+:ELIGIBLE_FOR rdf:type owl:ObjectProperty ;
+    rdfs:domain :RecipientStatus ;
+    rdfs:range :WelfareForm ;
+    rdfs:label "ELIGIBLE_FOR (자격해당)"@ko .
+
+:DISJOINT_WITH rdf:type owl:ObjectProperty , owl:SymmetricProperty ;
+    rdfs:label "DISJOINT_WITH (상호배타/차단)"@ko .
+
+:REQUIRES_PRECHECK rdf:type owl:ObjectProperty ;
+    rdfs:domain :WelfareForm ;
+    rdfs:range :PreDocument ;
+    rdfs:label "REQUIRES_PRECHECK (사전확인필요)"@ko .
+
+:REQUIRES_FIELD rdf:type owl:ObjectProperty ;
+    rdfs:domain :WelfareForm ;
+    rdfs:range :FormField ;
+    rdfs:label "REQUIRES_FIELD (필수기입항목)"@ko .
+
+:REQUIRES_ATTACHMENT rdf:type owl:ObjectProperty ;
+    rdfs:range :Attachment ;
+    rdfs:label "REQUIRES_ATTACHMENT (구비서류요구)"@ko .
+
+:REQUIRES_CONSENT rdf:type owl:ObjectProperty ;
+    rdfs:domain :WelfareForm ;
+    rdfs:range :ConsentForm ;
+    rdfs:label "REQUIRES_CONSENT (법정동의서요구)"@ko .
+
+:ALLOWED_ACTOR rdf:type owl:ObjectProperty ;
+    rdfs:domain :WelfareForm ;
+    rdfs:range :ActorRole ;
+    rdfs:label "ALLOWED_ACTOR (허용신청주체)"@ko .
+
+:BLOCKED_ACTOR rdf:type owl:ObjectProperty ;
+    rdfs:domain :WelfareForm ;
+    rdfs:range :ActorRole ;
+    rdfs:label "BLOCKED_ACTOR (차단신청주체)"@ko .
+
+:FALLBACK_TO rdf:type owl:ObjectProperty ;
+    rdfs:domain :RiskState ;
+    rdfs:range :FallbackAction ;
+    rdfs:label "FALLBACK_TO (대안경로전환)"@ko .
+
+:TRIGGERS_CASE rdf:type owl:ObjectProperty ;
+    rdfs:domain :RiskState ;
+    rdfs:range :RoutingCase ;
+    rdfs:label "TRIGGERS_CASE (라우팅케이스발동)"@ko .
+
+:ROUTES_TO rdf:type owl:ObjectProperty ;
+    rdfs:domain :RoutingCase ;
+    rdfs:range :FallbackAction ;
+    rdfs:label "ROUTES_TO (실행대안경로)"@ko .
+
+:CITED_BY rdf:type owl:ObjectProperty ;
+    rdfs:range :Statute ;
+    rdfs:label "CITED_BY (법령근거인용)"@ko .
+
+:HAS_CHANNEL rdf:type owl:ObjectProperty ;
+    rdfs:domain :WelfareForm ;
+    rdfs:range :Channel ;
+    rdfs:label "HAS_CHANNEL (접수채널)"@ko .
+
+:APPLIES_TO_FORM rdf:type owl:ObjectProperty ;
+    rdfs:domain :RoutingCase ;
+    rdfs:range :WelfareForm ;
+    rdfs:label "APPLIES_TO_FORM (적용서식)"@ko .
+
+# 수급자(개인) 상태 연결용 속성
+:HAS_STATUS rdf:type owl:ObjectProperty ;
+    rdfs:domain :Recipient ;
+    rdfs:range :RecipientStatus ;
+    rdfs:label "HAS_STATUS (보유자격상태)"@ko .
+
+:HAS_RISK rdf:type owl:ObjectProperty ;
+    rdfs:domain :Recipient ;
+    rdfs:range :RiskState ;
+    rdfs:label "HAS_RISK (현재위험·제약상태)"@ko .
+
+#################################################################
+#    Data Properties (PDF 실측 메타데이터 + 기계 판독용 숫자 조건)
+#################################################################
+
+:revisionDate rdf:type owl:DatatypeProperty ; rdfs:label "서식개정일"@ko .
+:processingDays rdf:type owl:DatatypeProperty ; rdfs:label "처리기간"@ko .
+:recipientAgency rdf:type owl:DatatypeProperty ; rdfs:label "수신처(처리기관)"@ko .
+:feeInfo rdf:type owl:DatatypeProperty ; rdfs:label "수수료"@ko .
+:pageCount rdf:type owl:DatatypeProperty ; rdfs:label "총쪽수"@ko .
+:applicationTypes rdf:type owl:DatatypeProperty ; rdfs:label "신청구분"@ko .
+:allowCondition rdf:type owl:DatatypeProperty ; rdfs:label "신청가능조건(Allow)"@ko .
+:holdCondition rdf:type owl:DatatypeProperty ; rdfs:label "판단보류조건(Hold)"@ko .
+:blockCondition rdf:type owl:DatatypeProperty ; rdfs:label "금지차단조건(Block)"@ko .
+:dedupRule rdf:type owl:DatatypeProperty ; rdfs:label "중복제거규칙"@ko .
+:dataSource rdf:type owl:DatatypeProperty ; rdfs:label "데이터출처"@ko .
+:workerRoleDesc rdf:type owl:DatatypeProperty ; rdfs:label "민간종사자역할"@ko .
+:guardrailRule rdf:type owl:DatatypeProperty ; rdfs:label "차단전환규칙(Guardrail)"@ko .
+
+# [v3 신규] SPARQL FILTER로 직접 계산하는 숫자 조건 속성
+:age rdf:type owl:DatatypeProperty ; rdfs:range xsd:integer ; rdfs:label "연령"@ko .
+:ltcGrade rdf:type owl:DatatypeProperty ; rdfs:range xsd:integer ; rdfs:label "장기요양등급(1~5, 6=인지지원)"@ko .
+:minGrade rdf:type owl:DatatypeProperty ; rdfs:range xsd:integer ; rdfs:label "신청가능최소등급번호"@ko .
+:maxGrade rdf:type owl:DatatypeProperty ; rdfs:range xsd:integer ; rdfs:label "신청가능최대등급번호"@ko .
+:blockedForGrade rdf:type owl:DatatypeProperty ; rdfs:range xsd:integer ; rdfs:label "신청차단등급번호"@ko .
+:requiresDiseaseCertUnderAge rdf:type owl:DatatypeProperty ; rdfs:range xsd:integer ; rdfs:label "노인성질병진단서필수기준연령(미만)"@ko .
+
+#################################################################
+#    Classes (핵심 노드 계층)
+#################################################################
+
+:WelfareProgram rdf:type owl:Class ; rdfs:label "복지제도(WelfareProgram)"@ko .
+:WelfareForm rdf:type owl:Class ; rdfs:subClassOf :WelfareProgram ; rdfs:label "복지서식(WelfareForm)"@ko .
+:BlockedProgram rdf:type owl:Class ; rdfs:subClassOf :WelfareProgram ; rdfs:label "차단검토제도(BlockedProgram)"@ko .
+
+:Recipient rdf:type owl:Class ; rdfs:label "수급자(Recipient)"@ko .
+:ObservedChange rdf:type owl:Class ; rdfs:label "관찰변화(ObservedChange)"@ko .
+:RecipientStatus rdf:type owl:Class ; rdfs:label "보유자격(RecipientStatus)"@ko .
+:PreDocument rdf:type owl:Class ; rdfs:label "사전보유서류(PreDocument)"@ko .
+:FormField rdf:type owl:Class ; rdfs:label "기입항목(FormField)"@ko .
+:Attachment rdf:type owl:Class ; rdfs:label "구비서류(Attachment)"@ko .
+:ConsentForm rdf:type owl:Class ; rdfs:label "법정동의서(ConsentForm)"@ko .
+:ActorRole rdf:type owl:Class ; rdfs:label "행위주체(ActorRole)"@ko .
+:RiskState rdf:type owl:Class ; rdfs:label "실패·제약상태(RiskState)"@ko .
+:FallbackAction rdf:type owl:Class ; rdfs:label "대안경로(FallbackAction)"@ko .
+:Statute rdf:type owl:Class ; rdfs:label "법령·고시조항(Statute)"@ko .
+:Channel rdf:type owl:Class ; rdfs:label "접수채널(Channel)"@ko .
+:RoutingCase rdf:type owl:Class ; rdfs:label "위임·대리라우팅케이스(RoutingCase)"@ko .
+
+#################################################################
+#    Individuals - Axis 1 (서식 3종 + 차단 2종 + 수급자 자격 연결)
+#################################################################
+
+:Statute_WelfareEquip rdf:type owl:NamedIndividual , :Statute ; rdfs:label "복지용구 급여범위·기준 고시 제4조 · 별지 제2호"@ko .
+:Statute_IntegratedCare rdf:type owl:NamedIndividual , :Statute ; rdfs:label "돌봄통합지원법 제10조 · 시행규칙 제7조 · 별지 제1호"@ko .
+:Statute_LTC_Change rdf:type owl:NamedIndividual , :Statute ; rdfs:label "노인장기요양보험법 제13조·제20~22조 · 시행규칙 별지 제1호의2"@ko .
+:Statute_CustomCare rdf:type owl:NamedIndividual , :Statute ; rdfs:label "2026년 노인맞춤돌봄서비스 사업안내"@ko .
+:Statute_EmergencyCare rdf:type owl:NamedIndividual , :Statute ; rdfs:label "보건복지부 긴급돌봄 지원사업 지침"@ko .
+:Statute_Privacy_23 rdf:type owl:NamedIndividual , :Statute ; rdfs:label "개인정보보호법 제23조(민감·생체인식 별도동의)"@ko .
+:Statute_EDoc_7 rdf:type owl:NamedIndividual , :Statute ; rdfs:label "전자문서법 제7조(자동화 도구)"@ko .
+
+:Consent_InfoRequest rdf:type owl:NamedIndividual , :ConsentForm ; rdfs:label "동의서1_본인정보 제공요구 및 공동이용 동의서(법원행정처장 귀하)"@ko .
+:Consent_AdminShare rdf:type owl:NamedIndividual , :ConsentForm ; rdfs:label "동의서2_행정정보 공동이용 동의서(주민등록표 등본·장애인증명서)"@ko .
+:Consent_WorkerProxy rdf:type owl:NamedIndividual , :ConsentForm ; rdfs:label "동의서3_직권신청 또는 업무담당자 신청·전문기관 신청지원 동의서"@ko .
+:Consent_SensitiveApp rdf:type owl:NamedIndividual , :ConsentForm ; rdfs:label "앱 내 민감정보·생체인식정보 별도 동의"@ko ; :CITED_BY :Statute_Privacy_23 .
+
+# [v3 보완] 보유 자격 -> 추천 서식 직접 연결 (:ELIGIBLE_FOR)
+:Status_ValidLTCGrade rdf:type owl:NamedIndividual , :RecipientStatus ;
+    rdfs:label "장기요양 유효 등급 보유자"@ko ;
+    :ELIGIBLE_FOR :Form1_WelfareEquip , :Form3_GradeChange .
+
+:Status_UsingPublicCare rdf:type owl:NamedIndividual , :RecipientStatus ;
+    rdfs:label "기존 공적 돌봄(방문요양 등) 이용중"@ko .
+
+:Status_ComplexCareNeed rdf:type owl:NamedIndividual , :RecipientStatus ;
+    rdfs:label "노쇠·독거·복합 돌봄 공백 대상자"@ko ;
+    :ELIGIBLE_FOR :Form2_IntegratedCare .
+
+# 관찰 변화 / 트리거
+:Change_MobilityDrop rdf:type owl:NamedIndividual , :ObservedChange ; rdfs:label "이동 도움 증가·침대 기상 어려움·용구 훼손"@ko .
+:Change_MultiGap rdf:type owl:NamedIndividual , :ObservedChange ; rdfs:label "독거·수발자 부재+복합 공백 2개 이상"@ko .
+:Change_RapidDecline rdf:type owl:NamedIndividual , :ObservedChange ; rdfs:label "신체·인지 기능 급격 악화"@ko .
+
+# 사전 확인 서류
+:PreDoc_BenefitCert rdf:type owl:NamedIndividual , :PreDocument ; rdfs:label "기존 복지용구 급여확인서"@ko .
+:PreDoc_LocalService rdf:type owl:NamedIndividual , :PreDocument ; rdfs:label "지역 운영 서비스 여부"@ko .
+:PreDoc_ChangeReason rdf:type owl:NamedIndividual , :PreDocument ; rdfs:label "등급 변경 사유 기재 여부"@ko .
+
+# 대상 서식 3종
+:Form1_WelfareEquip rdf:type owl:NamedIndividual , :WelfareForm ;
+    rdfs:label "서식1_복지용구 추가급여신청서"@ko ;
+    :revisionDate "2024-12-16" ;
+    :processingDays "접수 후 10일 이내"@ko ;
+    :recipientAgency "국민건강보험공단 이사장(지사)"@ko ;
+    :pageCount 2 ;
+    :minGrade 1 ; :maxGrade 6 ;
+    :applicationTypes "훼손여부 확인 / 신체기능상태 변화 확인 / 기타"@ko ;
+    :allowCondition "장기요양 유효 등급자 + 급여확인서 미포함 품목 또는 사용연한 내 훼손"@ko ;
+    :holdCondition "기존 급여확인서 미확보 -> 조회 안내 후 보류"@ko ;
+    :blockCondition "급여확인서에 이미 허용 품목으로 포함 -> 공단 신청 차단(사업소 상담 분기)"@ko ;
+    :REQUIRES_PRECHECK :PreDoc_BenefitCert ;
+    :REQUIRES_CONSENT :Consent_SensitiveApp ;
+    :CITED_BY :Statute_WelfareEquip ;
+    :ALLOWED_ACTOR :Actor_Self , :Actor_Family , :Actor_SocialWorkerOfficial , :Actor_DementiaCenter , :Actor_LocalGovAgent ;
+    :BLOCKED_ACTOR :Actor_PrivateWorker ;
+    :REQUIRES_FIELD :Field_Name , :Field_RRN_Birth , :Field_Address , :Field_ActualAddress , :Field_Phone , :Field_LTCNo , :Field_EquipAndReason ;
+    :REQUIRES_ATTACHMENT :Attach_IDCard , :Attach_DamagePhoto , :Attach_AgentForm9 , :Attach_AuditPDF ;
+    :HAS_CHANNEL :Channel_Visit , :Channel_Post , :Channel_Fax .
+
+:Form2_IntegratedCare rdf:type owl:NamedIndividual , :WelfareForm ;
+    rdfs:label "서식2_통합지원 신청서"@ko ;
+    :revisionDate "2026-03-20" ;
+    :processingDays "5일"@ko ;
+    :recipientAgency "시장·군수·구청장(읍·면·동장)"@ko ;
+    :feeInfo "없음"@ko ;
+    :pageCount 2 ;
+    :applicationTypes "의료·요양 등 지역 돌봄 통합지원 신청"@ko ;
+    :allowCondition "노쇠·장애·질병 등으로 돌봄 필요 + 본인·친족·후견인 동의"@ko ;
+    :holdCondition "지역 운영 서비스 미확인 -> 읍면동 상담 예약 보류"@ko ;
+    :blockCondition "본인·친족·후견인 사전 동의 거부 시 기관 담당자 신청 차단"@ko ;
+    :REQUIRES_PRECHECK :PreDoc_LocalService ;
+    :REQUIRES_CONSENT :Consent_InfoRequest , :Consent_AdminShare , :Consent_WorkerProxy , :Consent_SensitiveApp ;
+    :CITED_BY :Statute_IntegratedCare ;
+    :ALLOWED_ACTOR :Actor_Self , :Actor_PrivateWorker , :Actor_Family , :Actor_Guardian , :Actor_PublicOfficial ;
+    :REQUIRES_FIELD :Field_Name , :Field_RRN_Birth , :Field_Address , :Field_ActualAddress , :Field_Phone , :Field_ResultNotice ;
+    :REQUIRES_ATTACHMENT :Attach_IDCard , :Attach_EmploymentCert , :Attach_FamilyCert , :Attach_GuardianCert , :Attach_AuditPDF ;
+    :HAS_CHANNEL :Channel_Visit , :Channel_Post , :Channel_Fax .
+
+:Form3_GradeChange rdf:type owl:NamedIndividual , :WelfareForm ;
+    rdfs:label "서식3_장기요양등급 변경신청서"@ko ;
+    :revisionDate "2022-12-30" ;
+    :processingDays "30일"@ko ;
+    :recipientAgency "국민건강보험공단 이사장"@ko ;
+    :pageCount 3 ;
+    :minGrade 2 ; :maxGrade 6 ; :blockedForGrade 1 ; :requiresDiseaseCertUnderAge 65 ;
+    :applicationTypes "장기요양인정 / 갱신 / 등급변경 / 급여종류·내용 변경"@ko ;
+    :allowCondition "기존 장기요양 유효 등급(2~5등급·인지지원등급) + 상태 변화 사유"@ko ;
+    :holdCondition "변경 사유 미기재 -> 화상대화 사유 확인 전까지 보류"@ko ;
+    :blockCondition "최고 등급(1등급) 상향 차단 / 미인정자는 최초 인정신청 분기"@ko ;
+    :REQUIRES_PRECHECK :PreDoc_ChangeReason ;
+    :REQUIRES_CONSENT :Consent_SensitiveApp ;
+    :CITED_BY :Statute_LTC_Change ;
+    :ALLOWED_ACTOR :Actor_Self , :Actor_Family , :Actor_SocialWorkerOfficial , :Actor_DementiaCenter , :Actor_LocalGovAgent ;
+    :BLOCKED_ACTOR :Actor_PrivateWorker ;
+    :REQUIRES_FIELD :Field_Name , :Field_RRN_Birth , :Field_Address , :Field_ActualAddress , :Field_Phone , :Field_LTCNo , :Field_EquipAndReason , :Field_SensitiveHealth , :Field_ResultNotice ;
+    :REQUIRES_ATTACHMENT :Attach_IDCard , :Attach_DoctorOpinion , :Attach_ElderlyDiseaseCert , :Attach_FamilyCert , :Attach_AgentForm9 , :Attach_AuditPDF ;
+    :HAS_CHANNEL :Channel_Online_NHIS , :Channel_Visit , :Channel_Post , :Channel_Fax .
+
+# 차단 2종
+:Block1_CustomCare rdf:type owl:NamedIndividual , :BlockedProgram ;
+    rdfs:label "차단1_노인맞춤돌봄서비스"@ko ;
+    :blockCondition "장기요양 유효 등급 보유자 원칙 제외(DISJOINT_WITH)"@ko ;
+    :DISJOINT_WITH :Status_ValidLTCGrade ;
+    :CITED_BY :Statute_CustomCare .
+
+:Block2_EmergencyCare rdf:type owl:NamedIndividual , :BlockedProgram ;
+    rdfs:label "차단2_긴급돌봄 지원사업"@ko ;
+    :blockCondition "기존 공적 돌봄(방문요양 등) 정상 이용 중이면 자동 추천 차단"@ko ;
+    :DISJOINT_WITH :Status_UsingPublicCare ;
+    :CITED_BY :Statute_EmergencyCare .
+
+:Change_MobilityDrop :TRIGGERS :Form1_WelfareEquip .
+:Change_MultiGap :TRIGGERS :Form2_IntegratedCare .
+:Change_RapidDecline :TRIGGERS :Form3_GradeChange .
+
+#################################################################
+#    Individuals - Axis 2 (기입항목, 구비서류, 채널)
+#################################################################
+
+:Field_Name rdf:type owl:NamedIndividual , :FormField ; rdfs:label "성명"@ko ; :dedupRule "질문 0회(자동 채움)"@ko ; :dataSource "기존 앱/명부"@ko .
+:Field_RRN_Birth rdf:type owl:NamedIndividual , :FormField ; rdfs:label "주민등록번호(서식1 생년월일)"@ko ; :dedupRule "1회 확인 -> 3종 동시 반영"@ko ; :dataSource "기존 명부/1회 확인"@ko .
+:Field_Address rdf:type owl:NamedIndividual , :FormField ; rdfs:label "주민등록지 주소"@ko ; :dedupRule "질문 0회(자동 채움)"@ko .
+:Field_ActualAddress rdf:type owl:NamedIndividual , :FormField ; rdfs:label "실거주지(다를 때만)"@ko ; :dedupRule "동일 시 자동 공란"@ko .
+:Field_Phone rdf:type owl:NamedIndividual , :FormField ; rdfs:label "전화번호/휴대전화"@ko ; :dedupRule "질문 0회(자동 채움)"@ko .
+:Field_LTCNo rdf:type owl:NamedIndividual , :FormField ; rdfs:label "장기요양인정번호·등급"@ko ; :dedupRule "질문 0회(자동 채움)"@ko .
+:Field_EquipAndReason rdf:type owl:NamedIndividual , :FormField ; rdfs:label "신청품목·신체기능 변화 사유"@ko ; :dedupRule "1회 질문 -> LLM이 서식1·3 문맥별 초안 생성"@ko .
+:Field_SensitiveHealth rdf:type owl:NamedIndividual , :FormField ; rdfs:label "최근 6개월 전염성·정신질환 여부"@ko ; :dedupRule "서식3 선택 시 1회 질문(민감정보 별도 동의)"@ko .
+:Field_ResultNotice rdf:type owl:NamedIndividual , :FormField ; rdfs:label "결과 안내·우편 수령 대상/방식"@ko ; :dedupRule "1회 질문 -> 서식2·3 동시 체크"@ko .
+
+:Attach_IDCard rdf:type owl:NamedIndividual , :Attachment ; rdfs:label "신분증 사본(공통 1회 촬영 병합)"@ko .
+:Attach_DamagePhoto rdf:type owl:NamedIndividual , :Attachment ; rdfs:label "물품 훼손상태 확인 사진(조건부)"@ko .
+:Attach_AgentForm9 rdf:type owl:NamedIndividual , :Attachment ; rdfs:label "별지 제9호 대리인 지정서(조건부)"@ko .
+:Attach_EmploymentCert rdf:type owl:NamedIndividual , :Attachment ; rdfs:label "업무담당자 증명서류(반복신청 시 생략 가능)"@ko .
+:Attach_FamilyCert rdf:type owl:NamedIndividual , :Attachment ; rdfs:label "가족관계증명서 또는 제적등본(조건부)"@ko .
+:Attach_GuardianCert rdf:type owl:NamedIndividual , :Attachment ; rdfs:label "후견등기사항증명서(조건부)"@ko .
+:Attach_DoctorOpinion rdf:type owl:NamedIndividual , :Attachment ; rdfs:label "별지 제2호 의사소견서(추후 제출 가능)"@ko .
+:Attach_ElderlyDiseaseCert rdf:type owl:NamedIndividual , :Attachment ; rdfs:label "노인성 질병 진단서 등(65세 미만 인정신청 시 조건부)"@ko .
+:Attach_AuditPDF rdf:type owl:NamedIndividual , :Attachment ; rdfs:label "디지털 위임·동의 감사 확인서(PDF)"@ko ; :CITED_BY :Statute_Privacy_23 .
+
+:Channel_Visit rdf:type owl:NamedIndividual , :Channel ; rdfs:label "방문"@ko .
+:Channel_Post rdf:type owl:NamedIndividual , :Channel ; rdfs:label "우편"@ko .
+:Channel_Fax rdf:type owl:NamedIndividual , :Channel ; rdfs:label "전자팩스(e-Fax/모바일 팩스)"@ko .
+:Channel_Online_NHIS rdf:type owl:NamedIndividual , :Channel ; rdfs:label "온라인(The건강보험)"@ko .
+
+#################################################################
+#    Individuals - Axis 3 (행위 주체, RiskState -> RoutingCase -> Fallback 완전 연결)
+#################################################################
+
+:Actor_Self rdf:type owl:NamedIndividual , :ActorRole ; rdfs:label "어르신 본인"@ko .
+:Actor_PrivateWorker rdf:type owl:NamedIndividual , :ActorRole ; rdfs:label "민간 종사자(요양보호사·사회복지사)"@ko .
+:Actor_Family rdf:type owl:NamedIndividual , :ActorRole ; rdfs:label "가족·친족·이해관계인"@ko .
+:Actor_Guardian rdf:type owl:NamedIndividual , :ActorRole ; rdfs:label "성년후견인(법정대리인)"@ko .
+:Actor_SocialWorkerOfficial rdf:type owl:NamedIndividual , :ActorRole ; rdfs:label "사회복지전담공무원"@ko .
+:Actor_DementiaCenter rdf:type owl:NamedIndividual , :ActorRole ; rdfs:label "치매안심센터의 장(치매환자 한정)"@ko .
+:Actor_LocalGovAgent rdf:type owl:NamedIndividual , :ActorRole ; rdfs:label "지자체 지정 대리인(별지 제9호)"@ko .
+:Actor_PublicOfficial rdf:type owl:NamedIndividual , :ActorRole ; rdfs:label "지자체 담당공무원(직권신청)"@ko .
+
+:Risk_None rdf:type owl:NamedIndividual , :RiskState ;
+    rdfs:label "의사 명확 + 서명 가능(정상)"@ko ;
+    :TRIGGERS_CASE :Case1_Self .
+
+:Risk_HandUnavailable rdf:type owl:NamedIndividual , :RiskState ;
+    rdfs:label "의사 명확 + 손 서명 불가(와상·편마비)"@ko ;
+    :TRIGGERS_CASE :Case2A_WorkerProxy , :Case2B_FamilyRemote ;
+    :FALLBACK_TO :Fallback_WorkerSubmit , :Fallback_ProxyFamily .
+
+:Risk_DementiaWithFamily rdf:type owl:NamedIndividual , :RiskState ;
+    rdfs:label "치매·인지저하·라이브니스 실패(친족 있음)"@ko ;
+    :TRIGGERS_CASE :Case3A_DementiaFamily ;
+    :FALLBACK_TO :Fallback_ProxyFamily .
+
+:Risk_DementiaWithGuardian rdf:type owl:NamedIndividual , :RiskState ;
+    rdfs:label "치매·인지저하(성년후견인 있음)"@ko ;
+    :TRIGGERS_CASE :Case3B_DementiaGuardian ;
+    :FALLBACK_TO :Fallback_ProxyFamily .
+
+:Risk_NoFamily rdf:type owl:NamedIndividual , :RiskState ;
+    rdfs:label "치매·무연고(친족·후견인 없음)"@ko ;
+    :TRIGGERS_CASE :Case3C_NoFamily ;
+    :FALLBACK_TO :Fallback_LocalGovLink .
+
+:Risk_ConsentDenied rdf:type owl:NamedIndividual , :RiskState ;
+    rdfs:label "신청 거절·민감정보 별도 동의 거부"@ko ;
+    :TRIGGERS_CASE :Case4_HardStop ;
+    :FALLBACK_TO :Fallback_HardStop .
+
+:Fallback_DirectSelf rdf:type owl:NamedIndividual , :FallbackAction ; rdfs:label "본인 직접 전자서명 진행"@ko .
+:Fallback_ProxyFamily rdf:type owl:NamedIndividual , :FallbackAction ; rdfs:label "원거리 보호자 2차 비동기 승인 전환"@ko .
+:Fallback_WorkerSubmit rdf:type owl:NamedIndividual , :FallbackAction ; rdfs:label "재가기관 담당자 공식 대행 전환(서식2 한정)"@ko .
+:Fallback_LocalGovLink rdf:type owl:NamedIndividual , :FallbackAction ; rdfs:label "공단·읍면동·치매안심센터 연계 의뢰서 생성"@ko .
+:Fallback_HardStop rdf:type owl:NamedIndividual , :FallbackAction ; rdfs:label "절차 즉시 종료(Hard Stop)"@ko .
+
+:Case1_Self rdf:type owl:NamedIndividual , :RoutingCase ;
+    rdfs:label "Case1_의사명확+서명가능"@ko ;
+    :workerRoleDesc "기기·소통 보조(휴먼 인터페이스)"@ko ;
+    :guardrailRule "팩스는 사본 취급이므로 지사 유선 확인 가능성 고지"@ko ;
+    :APPLIES_TO_FORM :Form1_WelfareEquip , :Form2_IntegratedCare , :Form3_GradeChange ;
+    :ROUTES_TO :Fallback_DirectSelf ;
+    :CITED_BY :Statute_EDoc_7 .
+
+:Case2A_WorkerProxy rdf:type owl:NamedIndividual , :RoutingCase ;
+    rdfs:label "Case2A_손불가+서식2_담당자대행"@ko ;
+    :workerRoleDesc "공식 신청 대행자(서식2 1쪽 담당자란 기재)"@ko ;
+    :guardrailRule "본인 서명란 임의 대필 금지 · 사전 동의 거부 시 즉시 차단"@ko ;
+    :APPLIES_TO_FORM :Form2_IntegratedCare ;
+    :ROUTES_TO :Fallback_WorkerSubmit .
+
+:Case2B_FamilyRemote rdf:type owl:NamedIndividual , :RoutingCase ;
+    rdfs:label "Case2B_손불가+서식1·3_보호자원격대리"@ko ;
+    :workerRoleDesc "대리 불가 차단! 현장 설명·기록 보조만 수행"@ko ;
+    :guardrailRule "민간 종사자 대리인 기재 원천 차단 · 본인 서명 대필 금지"@ko ;
+    :APPLIES_TO_FORM :Form1_WelfareEquip , :Form3_GradeChange ;
+    :ROUTES_TO :Fallback_ProxyFamily .
+
+:Case3A_DementiaFamily rdf:type owl:NamedIndividual , :RoutingCase ;
+    rdfs:label "Case3A_치매+친족있음"@ko ;
+    :guardrailRule "본인 단독 확정 차단 · 단순 친족은 법정대리인 아님 경고"@ko ;
+    :APPLIES_TO_FORM :Form1_WelfareEquip , :Form2_IntegratedCare , :Form3_GradeChange ;
+    :ROUTES_TO :Fallback_ProxyFamily .
+
+:Case3B_DementiaGuardian rdf:type owl:NamedIndividual , :RoutingCase ;
+    rdfs:label "Case3B_치매+성년후견인"@ko ;
+    :guardrailRule "후견등기사항증명서 미확보 시 제출 보류"@ko ;
+    :APPLIES_TO_FORM :Form1_WelfareEquip , :Form2_IntegratedCare , :Form3_GradeChange ;
+    :ROUTES_TO :Fallback_ProxyFamily .
+
+:Case3C_NoFamily rdf:type owl:NamedIndividual , :RoutingCase ;
+    rdfs:label "Case3C_치매+무연고"@ko ;
+    :guardrailRule "민간 종사자 임의 단독 접수 원천 차단"@ko ;
+    :APPLIES_TO_FORM :Form1_WelfareEquip , :Form2_IntegratedCare , :Form3_GradeChange ;
+    :ROUTES_TO :Fallback_LocalGovLink .
+
+:Case4_HardStop rdf:type owl:NamedIndividual , :RoutingCase ;
+    rdfs:label "Case4_신청거절·동의거부"@ko ;
+    :guardrailRule "거부 이력 외 민감정보 미저장 · 우회 승인 절대 금지"@ko ;
+    :APPLIES_TO_FORM :Form1_WelfareEquip , :Form2_IntegratedCare , :Form3_GradeChange ;
+    :ROUTES_TO :Fallback_HardStop .
+
+#################################################################
+#    Demo Test Individual (김영수 어르신 테스트 데이터)
+#################################################################
+
+:Demo_KimYoungSoo rdf:type owl:NamedIndividual , :Recipient ;
+    rdfs:label "김영수 (72세, 3등급, 방문요양 이용중, 와상/손불가)"@ko ;
+    :age 72 ;
+    :ltcGrade 3 ;
+    :HAS_STATUS :Status_ValidLTCGrade , :Status_UsingPublicCare ;
+    :HAS_RISK :Risk_HandUnavailable .
