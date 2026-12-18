@@ -619,6 +619,17 @@
   animation: voiceWavePulse 0.85s ease-in-out infinite;
 }
 
+/* Fax sending document animation (Stage 7) */
+@keyframes faxDocFly {
+  0% { transform: translateY(10px) rotate(-3deg); opacity: 0.45; }
+  50% { transform: translateY(-8px) rotate(3deg); opacity: 1; }
+  100% { transform: translateY(10px) rotate(-3deg); opacity: 0.45; }
+}
+
+.fax-doc-fly {
+  animation: faxDocFly 1.6s ease-in-out infinite;
+}
+
 /* ==========================================================================
    Reduced motion
    ========================================================================== */

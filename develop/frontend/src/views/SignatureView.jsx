@@ -7,7 +7,7 @@ import {
   BottomCTA,
   CaregiverGuideBanner,
 } from '../components/ui/index.js';
-import { sendFaxAndNotifyGuardian } from '../services/welfareApi.js';
+import { generateApplicationPdf } from '../services/welfareApi.js';
 
 const canvasWidth = 640;
 const canvasHeight = 360;
@@ -24,7 +24,8 @@ export default function SignatureView({
   senior,
   benefit,
   ocrData,
-  onFaxSent,
+  voiceConsentAt,
+  onDocumentReady,
   onBack,
   onReplayTts,
   isSpeaking = false,
@@ -151,7 +152,7 @@ export default function SignatureView({
     setIsDocumentOpen(false);
   };
 
-  const handleFaxSubmit = async () => {
+  const handleCreateDocument = async () => {
     if (!hasSignature || isSubmitting || !canvasRef.current) return;
 
     setIsSubmitting(true);
@@ -161,22 +162,23 @@ export default function SignatureView({
       const signatureDataUrl = canvasRef.current.toDataURL('image/png');
       setSignaturePreviewUrl(signatureDataUrl);
 
-      const receiptResult = await sendFaxAndNotifyGuardian({
-        seniorId: senior?.id,
-        benefitId: benefit?.id,
+      const generatedDoc = await generateApplicationPdf({
+        senior,
+        benefit,
+        ocrData,
         signatureDataUrl,
+        voiceConsentAt,
+        maskedRrn: ocrData?.maskedRrn || senior?.maskedRrn,
       });
 
-      if (!receiptResult || receiptResult.success === false) {
-        throw new Error('Fax submission failed');
+      if (!generatedDoc) {
+        throw new Error('Document generation failed');
       }
 
-      onFaxSent?.(receiptResult, signatureDataUrl);
+      onDocumentReady?.(generatedDoc, signatureDataUrl);
     } catch (error) {
-      console.error('Failed to send welfare application fax:', error);
-      setSubmitError(
-        '팩스 발송 중 문제가 생겼어요. 네트워크를 확인한 뒤 다시 눌러 주세요.'
-      );
+      console.error('Failed to create welfare application document:', error);
+      setSubmitError('서류를 만드는 중 문제가 생겼어요. 다시 눌러 주세요.');
     } finally {
       setIsSubmitting(false);
     }
@@ -314,8 +316,8 @@ export default function SignatureView({
       )}
 
       <BottomCTA
-        label="서명 완료 및 팩스 발송"
-        onClick={handleFaxSubmit}
+        label="서명 완료 · 서류 만들기"
+        onClick={handleCreateDocument}
         disabled={!hasSignature}
         loading={isSubmitting}
       />
