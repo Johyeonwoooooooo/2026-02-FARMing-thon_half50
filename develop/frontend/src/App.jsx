@@ -427,6 +427,8 @@ export default function App() {
 
   const handleVerifySuccess = useCallback(
     (result) => {
+      // Mock scenario results must never create actual verification/consent state.
+      if (result?.mock) return;
       setVoiceConsentAt(result?.checkedAt || new Date().toISOString());
       goToStep('6');
     },

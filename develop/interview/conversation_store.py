@@ -54,6 +54,9 @@ class ConversationSession:
     persistentRisks: set[str] = field(default_factory=set)
     clarificationAttempts: int = 0
     lastRetryTurnCount: int = 0
+    revision: int = 0
+    analyzedRevision: int = -1
+    lastDecision: str | None = None
     analysisLock: threading.Lock = field(default_factory=threading.Lock)
 
 
@@ -148,6 +151,10 @@ class ConversationStore:
             "persistentRisks": sorted(session.persistentRisks),
             "clarificationAttempts": session.clarificationAttempts,
             "lastRetryTurnCount": session.lastRetryTurnCount,
+            "revision": session.revision,
+            "analyzedRevision": session.analyzedRevision,
+            "lastDecision": session.lastDecision,
+            "analysisStale": session.analyzedRevision != session.revision,
         }
 
     def addTurn(self, sessionId: str, body: dict) -> dict:
@@ -193,8 +200,61 @@ class ConversationStore:
                 "responseDelayMs": responseDelayMs,
             }
             session.turns.append(turn)
+            session.revision += 1
+            session.lastDecision = None
             session.updatedAt = turn["createdAt"]
             return deepcopy(turn)
+
+    def updateTurn(self, sessionId: str, turnId: str, body: dict) -> dict:
+        if not isinstance(body, dict):
+            raise SessionInputError("invalidTurn")
+        with self.locked(sessionId) as session:
+            index = next((i for i, turn in enumerate(session.turns) if turn["turnId"] == turnId), None)
+            if index is None:
+                raise SessionNotFound()
+            existing = session.turns[index]
+            speaker = body.get("speaker", existing["speaker"])
+            rawText = body.get("text", existing["text"])
+            if speaker not in speakers or not isinstance(rawText, str):
+                raise SessionInputError("invalidTurn")
+            text = rawText.strip()
+            if not 0 < len(text) <= maxTextLength:
+                raise SessionInputError("invalidTurn")
+            startedAtMs = _optionalTimestamp(body.get("startedAtMs", existing.get("startedAtMs")), "StartedAt")
+            endedAtMs = _optionalTimestamp(body.get("endedAtMs", existing.get("endedAtMs")), "EndedAt")
+            durationMs = None
+            if startedAtMs is not None and endedAtMs is not None and endedAtMs >= startedAtMs:
+                durationMs = min(endedAtMs - startedAtMs, 300000)
+            responseDelayMs = existing.get("responseDelayMs")
+            if speaker == "senior" and index > 0:
+                previous = session.turns[index - 1]
+                prevEnd = previous.get("endedAtMs")
+                if (
+                    previous.get("speaker") == "caregiver"
+                    and startedAtMs is not None
+                    and prevEnd is not None
+                    and 0 <= startedAtMs - prevEnd <= 300000
+                ):
+                    responseDelayMs = startedAtMs - prevEnd
+                else:
+                    responseDelayMs = None
+            elif speaker != "senior":
+                responseDelayMs = None
+            updated = {
+                **existing,
+                "speaker": speaker,
+                "text": text,
+                "startedAtMs": startedAtMs,
+                "endedAtMs": endedAtMs,
+                "durationMs": durationMs,
+                "responseDelayMs": responseDelayMs,
+                "createdAt": _now(),
+            }
+            session.turns[index] = updated
+            session.revision += 1
+            session.lastDecision = None
+            session.updatedAt = updated["createdAt"]
+            return deepcopy(updated)
 
     def applyUpdates(self, session: ConversationSession, updates: dict) -> None:
         if "persistentRisks" in updates:
@@ -203,6 +263,10 @@ class ConversationStore:
             session.clarificationAttempts = int(updates["clarificationAttempts"])
         if "lastRetryTurnCount" in updates:
             session.lastRetryTurnCount = int(updates["lastRetryTurnCount"])
+        if "revision" in updates:
+            session.analyzedRevision = int(updates["revision"])
+        if "lastDecision" in updates:
+            session.lastDecision = updates["lastDecision"]
         session.updatedAt = _now()
 
     def delete(self, sessionId: str) -> bool:

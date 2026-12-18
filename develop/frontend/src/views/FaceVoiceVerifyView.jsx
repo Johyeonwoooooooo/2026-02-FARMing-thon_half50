@@ -18,7 +18,6 @@ import {
   CaregiverGuideBanner,
 } from '../components/ui/index.js';
 import { buildScenarioCopy } from '../utils/scenarioHelper.js';
-import { verifyFaceAndIntent } from '../services/welfareApi.js';
 import {
   addInterviewTurn,
   analyzeInterviewSession,
@@ -106,6 +105,7 @@ export default function FaceVoiceVerifyView({
   const [speaker, setSpeaker] = useState('');
   const [draftText, setDraftText] = useState('');
   const [turns, setTurns] = useState([]);
+  const [sessionRevision, setSessionRevision] = useState(null);
   const [analysis, setAnalysis] = useState(null);
   const [analysisLoading, setAnalysisLoading] = useState(false);
   const [mockScenario, setMockScenario] = useState(null);
@@ -431,11 +431,17 @@ export default function FaceVoiceVerifyView({
       const added = await addInterviewTurn(sessionId, payload);
       if (!mountedRef.current) return;
       setTurns((prev) => [...prev, added.turn]);
+      if (typeof added.sessionRevision === 'number') {
+        setSessionRevision(added.sessionRevision);
+      }
       resetDraft();
       setSpeaker('');
 
       const result = await analyzeInterviewSession(sessionId);
       if (!mountedRef.current) return;
+      if (typeof result?.sessionRevision === 'number') {
+        setSessionRevision(result.sessionRevision);
+      }
       setAnalysis(result);
       if (result?.decision === 'BLOCK') {
         routeAnalysisBlock(result);
@@ -497,20 +503,14 @@ export default function FaceVoiceVerifyView({
 
   const handleFinalVerify = async () => {
     if (busy || analysisLoading) return;
+    if (mockScenario === 'pass' && !latestPass) {
+      setErrorText('모의 시연 PASS는 화면 확인용이며 실제 신청 단계로 진행되지 않습니다. 실제 대화 분석에서 PASS를 확인해 주세요.');
+      return;
+    }
     setBusy(true);
     setErrorText('');
     stopListening();
     try {
-      if (mockScenario === 'pass' && !analysis) {
-        const result = await verifyFaceAndIntent({
-          seniorId: senior?.id,
-          benefitId: benefit?.id,
-          simulateFailure: false,
-        });
-        if (!mountedRef.current) return;
-        onVerifySuccess?.({ ...result, mock: true });
-        return;
-      }
       if (!sessionIdRef.current) {
         setErrorText('실제 대화 분석 기록이 없어 신청 단계로 진행할 수 없습니다. 대화를 추가하고 분석해 주세요.');
         setBusy(false);
@@ -518,9 +518,19 @@ export default function FaceVoiceVerifyView({
       }
       const latest = await analyzeInterviewSession(sessionIdRef.current);
       if (!mountedRef.current) return;
+      if (typeof latest?.sessionRevision === 'number') {
+        setSessionRevision(latest.sessionRevision);
+      }
       setAnalysis(latest);
-      if (!latest?.analysisAvailable || latest?.decision !== 'PASS') {
-        setErrorText('최신 대화 분석이 PASS가 아니어서 신청 단계로 진행할 수 없습니다. 안내에 따라 다시 확인해 주세요.');
+      const latestFresh =
+        latest?.analysisAvailable !== false &&
+        latest?.decision === 'PASS' &&
+        latest?.turnCount === turns.length &&
+        (latest?.sessionRevision == null ||
+          sessionRevision == null ||
+          latest.sessionRevision === sessionRevision);
+      if (!latestFresh) {
+        setErrorText('최신 대화 분석이 PASS가 아니거나 분석되지 않은 발화가 남아 있어 신청 단계로 진행할 수 없습니다. 안내에 따라 다시 확인해 주세요.');
         if (latest?.decision === 'BLOCK') routeAnalysisBlock(latest);
         setBusy(false);
         return;
@@ -557,10 +567,20 @@ export default function FaceVoiceVerifyView({
     onReplayTts?.(activeTtsTextRef.current);
   };
 
+  const analysisFresh = Boolean(analysis) &&
+    analysis.turnCount === turns.length &&
+    (analysis.sessionRevision == null ||
+      sessionRevision == null ||
+      analysis.sessionRevision === sessionRevision);
+  const latestPass =
+    analysis?.analysisAvailable !== false &&
+    analysis?.decision === 'PASS' &&
+    analysisFresh;
   const canAdvance =
     !busy &&
     !analysisLoading &&
-    (analysis?.decision === 'PASS' || mockScenario === 'pass');
+    (latestPass || mockScenario === 'pass');
+  const canFinalVerify = !busy && !analysisLoading && latestPass;
 
   const screenPrompt =
     subStep === 1
@@ -611,7 +631,16 @@ export default function FaceVoiceVerifyView({
         />
       );
     }
-    if (!analysis) {
+    const stale = Boolean(analysis) && !analysisFresh;
+    if (!analysis || stale) {
+      if (stale) {
+        return (
+          <InfoCard
+            title="대화 내용이 변경되었습니다"
+            summary="새 발화가 추가되어 이전 분석 결과는 더 이상 유효하지 않습니다. 현재 대화를 다시 분석해야 다음 단계로 진행할 수 있습니다."
+          />
+        );
+      }
       if (!errorText) return null;
       return (
         <div role="alert" className="flex items-start gap-2 rounded-[16px] bg-[#F04452]/10 p-4">
@@ -1109,14 +1138,19 @@ export default function FaceVoiceVerifyView({
             </button>
           </div>
 
+          {mockScenario === 'pass' && !latestPass && (
+            <div
+              role="note"
+              className="rounded-[16px] bg-[#F2F4F6] p-4 text-[17px] font-semibold leading-[1.5] text-[#4E5968]"
+            >
+              모의 시연 PASS는 화면 확인용이며 실제 신청 승인이나 다음 신청 단계로 이어지지 않습니다. 실제 대화 분석에서 PASS가 확인되어야 최종 신청을 진행할 수 있습니다.
+            </div>
+          )}
+
           <BottomCTA
-            label={
-              mockScenario === 'pass' && !analysis
-                ? '모의 시연 완료로 진행'
-                : '4/4 서명 및 신청서 작성으로'
-            }
+            label="4/4 서명 및 신청서 작성으로"
             onClick={handleFinalVerify}
-            disabled={!canAdvance}
+            disabled={!canFinalVerify}
             loading={busy}
           />
         </div>

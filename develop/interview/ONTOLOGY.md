@@ -63,8 +63,10 @@
 
 - `knowledge.buildPolicyReferences(benefitId, snapshot)`가 TTL의 서식명·신청구분·자격/조건·처리기간/기관·사전확인·첨부서류·동의서·등급/연령 조건과 선택적 스냅샷 필드를 `id`가 붙은 `referenced_facts`로 구성합니다. TTL에 없는 항목은 만들어내지 않으며, 없는 사실은 모순이 아니라 `insufficient_evidence`로 분류하도록 LLM 프롬프트에 지시합니다.
 - 대화는 `POST /api/interview/sessions` → `POST .../turns` → `POST .../analyze` 순서로 메모리 세션에 쌓입니다. 각 발화는 `caregiver`·`senior`·`unknown` 화자를 명시하며, `unknown`은 임의로 바꾸지 않습니다.
-- LLM은 `coercion`, `leading_question`, `voluntary_intent`, `policy_understanding`, `intent`, `intent_consistency`, `deception`, `policy_consistency`를 각각 `status`·`reason`·`evidence`로 반환합니다. `policy_consistency.claims`의 `factIds`와 모든 `evidence` 인용은 실제 제공 자료/대화와 대조해 검증합니다.
-- `keyword_risks.py`의 키워드 신호는 LLM 프롬프트의 참고 후보로 들어가며, 최종 `PASS`·`RETRY`·`HOLD`·`BLOCK`은 `conversation_analysis.py`의 결정론적 종합 판정이 계산합니다. LLM 실패·형식 오류·정책 충돌·화자 불명은 자동 통과하지 않습니다.
+- LLM은 `coercion`, `leading_question`, `voluntary_intent`, `policy_understanding`, `intent`, `intent_consistency`, `deception`, `policy_consistency`를 각각 `status`·`reason`·`evidence`로 반환합니다. 모든 `evidence` 인용은 실제 대화와 화자별 필수 근거 조건(강압·유도·기만=요양보호사, 자발성·이해도·의사·일관성=어르신, 정책 검증=요양보호사+정책 근거)을 대조해 검증합니다.
+- `policy_consistency.claims`는 `attribute`(처리기간·기관·등급·연령·서류·자격·지원 내용 등)와 `factIds`를 포함하고, 주장 속성과 인용 정책 근거의 필드가 일치해야 합니다. 처리기간·날짜·등급·연령은 `deterministicCheck`로 인용 근거와 다시 비교합니다. 무관한 근거 인용은 근거 부족으로 처리하며, 단순 긍정·한 번의 어르신 발화만으로 이해도·자발성·일관성을 확정하지 않습니다.
+- `keyword_risks.py`는 의미 요소의 조합으로 6개 위험 유형 후보를 `Critical`·`High`·`Medium`·`Low`로 분류하고, 보호 표현은 `Protective` 신호로 별도 기록합니다. `High`·`Critical` 후보가 LLM 맥락 분석에서 확인되지 않으면 자동 통과하지 않으며, `Medium`·`Low` 후보는 맥락상 정상으로 확인되면 통과를 막지 않습니다.
+- 최종 `PASS`·`RETRY`·`HOLD`·`BLOCK`은 `conversation_analysis.py`의 결정론적 종합 판정이 계산합니다. LLM 실패·형식 오류·정책 충돌·화자 불명·최신 어르신 의사 미확인은 자동 통과하지 않습니다.
 
 ## 5. 오프라인 테스트
 

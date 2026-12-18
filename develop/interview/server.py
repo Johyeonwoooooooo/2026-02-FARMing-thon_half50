@@ -37,7 +37,7 @@ app.config.update(
 
 @app.before_request
 def requireLocalConsole():
-    if request.method == "POST":
+    if request.method in ("POST", "PATCH"):
         if request.headers.get("X-Interview") != "1" or request.headers.get("Origin") not in (
             None, request.host_url.rstrip("/")
         ):
@@ -173,7 +173,35 @@ def addConversationTurn(sessionId):
         if exc.code == "turnLimit":
             return jsonify(error="대화 기록이 너무 많습니다. 새 상담을 시작해 주세요.", code=exc.code), 409
         return jsonify(error="화자와 발화 내용을 확인해 주세요.", code=exc.code), 400
-    return jsonify({"ok": True, "turn": turn})
+    with conversationStore.locked(sessionId) as session:
+        turnCount = len(session.turns)
+        sessionRevision = session.revision
+    return jsonify({
+        "ok": True,
+        "turn": turn,
+        "turnCount": turnCount,
+        "sessionRevision": sessionRevision,
+    })
+
+
+@app.patch("/api/interview/sessions/<sessionId>/turns/<turnId>")
+def updateConversationTurn(sessionId, turnId):
+    body = request.get_json(silent=True)
+    try:
+        turn = conversationStore.updateTurn(sessionId, turnId, body)
+    except SessionNotFound:
+        return jsonify(error="수정할 발화 또는 대화 세션을 찾을 수 없습니다."), 404
+    except SessionInputError as exc:
+        return jsonify(error="화자와 발화 내용을 확인해 주세요.", code=exc.code), 400
+    with conversationStore.locked(sessionId) as session:
+        turnCount = len(session.turns)
+        sessionRevision = session.revision
+    return jsonify({
+        "ok": True,
+        "turn": turn,
+        "turnCount": turnCount,
+        "sessionRevision": sessionRevision,
+    })
 
 
 @app.post("/api/interview/sessions/<sessionId>/analyze")
