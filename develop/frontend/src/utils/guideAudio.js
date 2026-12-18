@@ -153,3 +153,87 @@ export function playStepGuideAudio(stepKey, { onPlay, onEnd, onError } = {}) {
     });
   }
 }
+
+export function playGuideMessage(text, { onPlay, onEnd, onError, audioUrl } = {}) {
+  stopGuideAudio();
+  playbackToken += 1;
+  const token = playbackToken;
+
+  const cleanupAudio = (audio) => {
+    if (!audio) return;
+    audio.onplay = null;
+    audio.onended = null;
+    audio.onerror = null;
+    if (activeAudio === audio) {
+      activeAudio = null;
+    }
+  };
+
+  const playViaSpeech = () => {
+    if (token !== playbackToken) return;
+    if (typeof text !== 'string' || !text.trim() || !isTtsSupported()) {
+      onError?.();
+      onEnd?.();
+      return;
+    }
+
+    speakGuideText(text, {
+      onStart: () => {
+        if (token === playbackToken) onPlay?.();
+      },
+      onEnd: () => {
+        if (token === playbackToken) onEnd?.();
+      },
+      onError: (err) => {
+        if (token === playbackToken) onError?.(err);
+      },
+    });
+  };
+
+  if (audioUrl && typeof Audio !== 'undefined') {
+    let audio;
+    try {
+      audio = new Audio(audioUrl);
+      activeAudio = audio;
+
+      const handlePlay = () => {
+        if (token === playbackToken) {
+          onPlay?.();
+        }
+      };
+      const handleEnded = () => {
+        cleanupAudio(audio);
+        if (token === playbackToken) {
+          onEnd?.();
+        }
+      };
+      const handleError = () => {
+        cleanupAudio(audio);
+        if (token === playbackToken) {
+          playViaSpeech();
+        }
+      };
+
+      audio.onplay = handlePlay;
+      audio.onended = handleEnded;
+      audio.onerror = handleError;
+
+      const playPromise = audio.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(() => {
+          cleanupAudio(audio);
+          if (token === playbackToken) {
+            playViaSpeech();
+          }
+        });
+      }
+    } catch (err) {
+      cleanupAudio(audio);
+      if (token === playbackToken) {
+        playViaSpeech();
+      }
+    }
+  } else {
+    playViaSpeech();
+  }
+}

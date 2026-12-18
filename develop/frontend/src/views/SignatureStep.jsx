@@ -9,6 +9,7 @@ import {
 } from '../components/ui/index.js';
 
 import ApplicationFields, { buildPayload } from './ApplicationFields.jsx';
+import { buildScenarioCopy } from '../utils/scenarioHelper.js';
 
 const canvasWidth = 640;
 const canvasHeight = 360;
@@ -48,6 +49,12 @@ export default function SignatureStep({
 
   const applicantName = ocrData?.name || senior?.name || '';
   const destinationAgency = benefit?.agencyName || senior?.communityCenter || '';
+  const scenario = buildScenarioCopy({ seniorName: applicantName || senior?.name, benefit });
+  const firstStepLabel = formPlan?.steps?.[0]?.label || '신청 서류 확인';
+  const attachments = formPlan?.attachments || [];
+  const blockedActors = formPlan?.blockedActors || [];
+  const currentStepId = step?.id || 'signature';
+  const currentStepLabel = step?.label || '신청인 본인 서명';
 
   const getCanvasPoint = (clientX, clientY) => {
     const canvas = canvasRef.current;
@@ -167,7 +174,7 @@ export default function SignatureStep({
       const signatureDataUrl = canvasRef.current.toDataURL('image/png');
       setSignaturePreviewUrl(signatureDataUrl);
 
-      if (step.id === 'signature') buildPayload(senior, benefit, signatureDataUrl, values);
+      if (currentStepId === 'signature') buildPayload(senior, benefit, signatureDataUrl, values);
       await onSigned(values, signatureDataUrl);
     } catch (error) {
       setSubmitError(
@@ -205,21 +212,18 @@ export default function SignatureStep({
         title="신청서 작성과 서명"
       />
       <h1 className="mt-5 text-[26px] font-bold leading-[1.35] text-[#191F28] tracking-tight">
-        {progressText} · {step.label}
+        {progressText} · {currentStepLabel}
       </h1>
-      <CaregiverGuideBanner
-        className="mt-4"
-        message="서명 전 내용을 확인한 후 서명하실 수 있게 도와주세요."
-      />
-      {step.id === 'signature' ? (
+      <CaregiverGuideBanner className="mt-4" message={scenario.step4.screenPrompt} />
+      {currentStepId === 'signature' ? (
         <>
-          <InfoCard title={formPlan.steps[0].label} className="mt-4">
+          <InfoCard title={firstStepLabel} className="mt-4">
             <p className="text-[18px]">
-              상황에 따라 필요한 서류를 확인해 주세요. {formPlan.attachments.join(', ')}
+              상황에 따라 필요한 서류를 확인해 주세요. {attachments.join(', ')}
             </p>
-            {formPlan.blockedActors.length > 0 && (
+            {blockedActors.length > 0 && (
               <p className="mt-3 text-[18px] text-[#1B64DA]">
-                대리 신청 불가 · {formPlan.blockedActors.join(', ')}
+                대리 신청 불가 · {blockedActors.join(', ')}
               </p>
             )}
           </InfoCard>
@@ -273,7 +277,7 @@ export default function SignatureStep({
         </>
       ) : (
         <InfoCard
-          title={step.label}
+          title={currentStepLabel}
           summary="이 동의에만 사용할 본인 서명을 별도로 받아 주세요."
           className="mt-4"
         />
