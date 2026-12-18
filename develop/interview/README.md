@@ -23,6 +23,20 @@ python -m develop.interview
 
 같은 PC의 Chrome 또는 Edge에서 [http://127.0.0.1:8001](http://127.0.0.1:8001)을 엽니다. 종료는 터미널에서 Ctrl+C를 누릅니다. 서버는 루프백 주소에만 바인딩합니다. 첫 실행 때 MediaPipe와 Face Landmarker 파일 약 27 MB를 `develop/interview/.cache/mediapipe/`에 받고 SHA-256을 확인합니다. 다운로드가 실패하면 음성이나 직접 입력을 사용하고, 네트워크를 확인한 뒤 재실행하세요.
 
+## 실제 대화 분석 경로 (React 연동)
+
+기존 `/api/review` 문항별 검토는 그대로 유지합니다. React 화면의 실제 대화 분석은 아래 세션 API를 사용합니다. 두 경로 모두 같은 `API_KEY`와 `LLM_MODEL`만 사용하며 새 외부 AI 서비스나 모델을 추가하지 않습니다.
+
+1. `POST /api/interview/sessions` — `{"benefit":"Form1_WelfareEquip"}` (선택 정책 스냅샷이 있으면 `snapshot`도 전달). 서버가 TTL 정책 근거와 선택 스냅샷을 정제해 세션에 보관합니다.
+2. `POST /api/interview/sessions/<sessionId>/turns` — `{speaker, text, startedAtMs?, endedAtMs?}`. `speaker`는 `caregiver`·`senior`·`unknown` 중 하나이며 불명 화자를 임의로 추정하지 않습니다. 시간순 대화 기록과 응답 지연·발화 시간을 서버 메모리에만 보관합니다.
+3. `POST /api/interview/sessions/<sessionId>/analyze` — 키워드 신호 + 전체 대화 + TTL/스냅샷 정책 근거를 기존 LLM에 보내 `coercion`, `leading_question`, `voluntary_intent`, `policy_understanding`, `intent`, `intent_consistency`, `deception`, `policy_consistency`를 구조화해 받고, Python이 최종 `PASS`·`RETRY`·`HOLD`·`BLOCK`과 `risk_types`, `evidence`, `referenced_facts`, `reason`, `follow_up`을 확정합니다.
+4. `DELETE /api/interview/sessions/<sessionId>` — 대화 세션을 메모리에서 삭제합니다. 세션은 2시간 후 만료되며 파일·DB에 저장하지 않습니다.
+
+- 키워드 탐지(`keyword_risks.py`)는 6개 위험 유형의 후보를 만들 뿐 최종 판정을 하지 않습니다. LLM 응답의 인용문·화자·정책 `factIds`가 실제 대화와 전달된 근거에 없는 경우 분석 실패로 처리해 자동 `PASS`를 막습니다.
+- LLM 호출 실패·형식 오류·정책 자료 충돌·화자 불명은 `HOLD`(또는 이미 확인된 강압 정황이 있으면 `BLOCK`)로 처리합니다. 명시적 거절은 `BLOCK`, 보류는 `HOLD`, 유도성 질문·이해 부족·불명확한 의사는 비유도성 재질문 대상 `RETRY`입니다. 같은 세션에서 재질문이 반복되면 추가 확인 `HOLD`로 전환합니다.
+- React 개발 서버는 `/interview-api`를 `http://127.0.0.1:8001`로 프록시합니다. 따라서 프론트엔드와 함께 시연할 때는 8001 인터뷰 서버도 실행해야 합니다. 프론트 화면의 `모의 시연` 버튼은 실제 분석 결과와 구분되며, 실제 대화 분석에서 `PASS`가 확인되어야 최종 신청 단계로 진행합니다.
+- 보조 신호 중 응답 지연·발화 시간·발화자별 비율·거절 후 반복 요청은 확보 가능한 값만 사용합니다. React 경로에서는 발화 중첩과 입술-음성 일치를 측정하지 않으므로 해당 값은 `null`로 두고 판단을 확정하지 않습니다.
+
 ## 시연 순서
 
 0. 선택 단계(복지정책 API)에서 후보를 고른 뒤 필요한 경우 `POST http://127.0.0.1:8001/api/session`으로 선택 서식(`Form1_WelfareEquip` 등)과 정책 스냅샷을 전달합니다. 전달하지 않아도 화면에서 3개 서식 중 선택해 진행할 수 있습니다.
@@ -52,10 +66,13 @@ python -m develop.interview
 
 | 파일 | 역할 |
 | --- | --- |
-| [server.py](server.py) | 로컬 Flask 라우팅, 입력 검증, 환경변수 읽기, 세션 선택/스냅샷(`/api/session`) |
+| [server.py](server.py) | 로컬 Flask 라우팅, 입력 검증, 환경변수 읽기, 세션 선택/스냅샷(`/api/session`), 실제 대화 세션 API |
 | [provider.py](provider.py) | OpenRouter 요청, 한국어 STT와 오류 처리 |
-| [knowledge.py](knowledge.py) | 3개 서식과 질문, 검토 기준, TTL 온톨로지 조회, 스냅샷 정제 |
-| [review.py](review.py) | 성명 대조, LLM 검토 및 인용 원문 검증 |
+| [knowledge.py](knowledge.py) | 3개 서식과 질문, 검토 기준, TTL 온톨로지 조회, 스냅샷 정제, 정책 근거 구성 |
+| [review.py](review.py) | 성명 대조, 기존 문항별 LLM 검토 및 인용 원문 검증 |
+| [keyword_risks.py](keyword_risks.py) | 부정문·권유·선택권 보장을 구분하는 키워드 위험 후보와 반복 압박 신호 |
+| [conversation_store.py](conversation_store.py) | 메모리 전용 대화 세션, 화자·시간순 발화, 응답 지연 |
+| [conversation_analysis.py](conversation_analysis.py) | 다차원 LLM 분석 스키마·검증, 정책 대조, 다중 신호 종합 판정 |
 | [assets.py](assets.py) | MediaPipe 모델과 런타임 다운로드 및 해시 검증 |
 | [static/](static/) 및 [templates/](templates/) | 문답 화면, 마이크 녹음, 입술 움직임 분석 |
 

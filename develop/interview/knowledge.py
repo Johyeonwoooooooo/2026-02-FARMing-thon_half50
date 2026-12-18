@@ -306,3 +306,130 @@ def buildReviewContext(benefit, step, answer, snapshot=None):
     if cleanSnapshot is not None:
         context["정책정보"] = cleanSnapshot
     return context
+
+
+snapshotFactLabels = (
+    ("title", "서비스명"),
+    ("provider", "제공기관"),
+    ("summary", "요약"),
+    ("supportTarget", "지원 대상·자격"),
+    ("selectionCriteria", "선정 기준"),
+    ("supportDetails", "지원 내용"),
+    ("applicationMethod", "신청 방법"),
+    ("requiredDocuments", "제출 서류"),
+    ("province", "지역(시도)"),
+    ("district", "지역(시군구)"),
+    ("lifeStage", "생애주기"),
+    ("startDate", "사업 시작일(신청 기한으로 추정하지 말 것)"),
+    ("endDate", "사업 종료일(신청 기한으로 추정하지 말 것)"),
+    ("ruleSummary", "적용 조건 요약"),
+    ("formLabel", "서식명"),
+    ("url", "안내 링크"),
+)
+
+
+def buildPolicyReferences(benefitId: str, snapshot: dict | None = None) -> dict:
+    """Return ID-tagged ontology and policy snapshot facts for explanation checks.
+
+    The optional snapshot must already have passed sanitizeSnapshot() for this
+    benefitId. Only stored facts are returned; missing fields stay missing so
+    the model can classify a claim as insufficient_evidence rather than false.
+    """
+    if benefitId not in supportedForms:
+        raise KnowledgeError()
+    from rdflib import RDF, RDFS, Namespace
+
+    graph = _loadOntology()
+    ns = Namespace("http://example.org/welfare-ontology#")
+    form = ns[benefitId]
+    if (form, RDF.type, ns.WelfareForm) not in graph:
+        raise KnowledgeError()
+
+    def value(predicate) -> str:
+        raw = graph.value(form, predicate)
+        return str(raw).strip() if raw is not None else ""
+
+    def nodeLabels(predicate) -> str:
+        labels = {
+            str(graph.value(node, RDFS.label) or node).strip()
+            for node in graph.objects(form, predicate)
+        }
+        return " / ".join(sorted(label for label in labels if label))
+
+    facts: list[dict[str, str]] = []
+    seen: set[str] = set()
+
+    def addFact(factId: str, source: str, field: str, label: str, raw) -> None:
+        if isinstance(raw, (list, tuple)):
+            raw = " / ".join(str(item).strip() for item in raw if str(item).strip())
+        text = str(raw).strip() if raw is not None else ""
+        if not text or factId in seen:
+            return
+        seen.add(factId)
+        facts.append({
+            "id": factId,
+            "source": source,
+            "field": field,
+            "label": label,
+            "text": text[:1600],
+        })
+
+    # Keep IDs stable and explicit instead of deriving labels from blank nodes.
+    addFact(f"ttl:{benefitId}:formLabel", "ontology", "formLabel", "서식명", value(RDFS.label))
+    for field, label in (
+        ("applicationTypes", "신청구분·지원 내용"),
+        ("allowCondition", "신청 자격·조건"),
+        ("holdCondition", "보류 조건"),
+        ("blockCondition", "차단 조건"),
+        ("processingDays", "처리기간"),
+        ("recipientAgency", "처리기관"),
+        ("feeInfo", "수수료"),
+        ("revisionDate", "서식 개정일"),
+    ):
+        addFact(f"ttl:{benefitId}:{field}", "ontology", field, label, value(ns[field]))
+
+    minGrade = graph.value(form, ns.minGrade)
+    maxGrade = graph.value(form, ns.maxGrade)
+    if minGrade is not None or maxGrade is not None:
+        if minGrade is not None and maxGrade is not None:
+            gradeText = f"{int(minGrade)}~{int(maxGrade)}등급 (6은 인지지원등급)"
+        elif minGrade is not None:
+            gradeText = f"{int(minGrade)}등급 이상"
+        else:
+            gradeText = f"{int(maxGrade)}등급 이하"
+        addFact(f"ttl:{benefitId}:gradeRange", "ontology", "gradeRange", "신청 가능 등급 범위", gradeText)
+    blockedGrades = sorted({int(item) for item in graph.objects(form, ns.blockedForGrade)})
+    if blockedGrades:
+        addFact(
+            f"ttl:{benefitId}:blockedForGrade", "ontology", "blockedForGrade", "차단 등급",
+            ", ".join(f"{grade}등급" for grade in blockedGrades),
+        )
+    diseaseAge = graph.value(form, ns.requiresDiseaseCertUnderAge)
+    if diseaseAge is not None:
+        addFact(
+            f"ttl:{benefitId}:requiresDiseaseCertUnderAge", "ontology", "requiresDiseaseCertUnderAge",
+            "노인성 질병 진단서 필요 연령", f"만 {int(diseaseAge)}세 미만은 노인성 질병 진단서 필요",
+        )
+    addFact(f"ttl:{benefitId}:precheck", "ontology", "precheck", "사전 확인 서류", nodeLabels(ns.REQUIRES_PRECHECK))
+    addFact(
+        f"ttl:{benefitId}:attachments", "ontology", "attachments", "필수·조건부 제출 서류",
+        nodeLabels(ns.REQUIRES_ATTACHMENT),
+    )
+    addFact(f"ttl:{benefitId}:consents", "ontology", "consents", "동의서", nodeLabels(ns.REQUIRES_CONSENT))
+
+    if snapshot is not None:
+        if not isinstance(snapshot, dict) or snapshot.get("ontologyForm") != benefitId:
+            raise KnowledgeError()
+        for field, label in snapshotFactLabels:
+            raw = snapshot.get(field)
+            if isinstance(raw, str) and raw.strip():
+                addFact(f"snapshot:{field}", "policy_snapshot", field, label, raw)
+
+    if not facts:
+        raise KnowledgeError()
+    return {
+        "formId": benefitId,
+        "ontologyVersion": _ontologyVersion,
+        "snapshotVersion": (snapshot or {}).get("snapshotVersion"),
+        "facts": facts,
+    }

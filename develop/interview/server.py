@@ -1,4 +1,4 @@
-"""Local interview console. No session, files, or database for interview data."""
+"""Local interview console with in-memory dialogue sessions; no files or database."""
 
 import io
 import os
@@ -11,6 +11,8 @@ from dotenv import dotenv_values
 from flask import Flask, abort, jsonify, render_template, request, send_from_directory
 
 from .assets import assetsDir, hashes
+from .conversation_analysis import runConversationAnalysis
+from .conversation_store import ConversationStore, SessionInputError, SessionNotFound
 from .knowledge import (
     KnowledgeError,
     benefits,
@@ -68,6 +70,7 @@ def tooLarge(_error):
 
 _selectionLock = threading.Lock()
 _selection = {"benefit": None, "snapshot": None}
+conversationStore = ConversationStore()
 
 
 def sessionSummary(benefit, snapshot):
@@ -138,6 +141,62 @@ def clearSession():
     with _selectionLock:
         _selection["benefit"] = None
         _selection["snapshot"] = None
+    return jsonify({"ok": True})
+
+
+@app.post("/api/interview/sessions")
+def createConversationSession():
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return jsonify(error="선택한 복지 서식을 확인해 주세요."), 400
+    try:
+        summary = conversationStore.create(body.get("benefit"), body.get("snapshot"))
+    except SessionInputError as exc:
+        message = (
+            "지원하지 않는 복지 서식입니다." if exc.code == "unsupportedBenefit"
+            else "선택한 서식과 정책 스냅샷이 일치하지 않거나 형식이 올바르지 않습니다."
+        )
+        return jsonify(error=message, code=exc.code), 400
+    except KnowledgeError:
+        return jsonify(error="복지 안내 근거를 확인할 수 없습니다. 자료를 점검한 후 다시 시도해 주세요."), 503
+    return jsonify({"ok": True, **summary})
+
+
+@app.post("/api/interview/sessions/<sessionId>/turns")
+def addConversationTurn(sessionId):
+    body = request.get_json(silent=True)
+    try:
+        turn = conversationStore.addTurn(sessionId, body)
+    except SessionNotFound:
+        return jsonify(error="대화 세션을 찾을 수 없습니다. 새 상담을 시작해 주세요."), 404
+    except SessionInputError as exc:
+        if exc.code == "turnLimit":
+            return jsonify(error="대화 기록이 너무 많습니다. 새 상담을 시작해 주세요.", code=exc.code), 409
+        return jsonify(error="화자와 발화 내용을 확인해 주세요.", code=exc.code), 400
+    return jsonify({"ok": True, "turn": turn})
+
+
+@app.post("/api/interview/sessions/<sessionId>/analyze")
+def analyzeConversationSession(sessionId):
+    try:
+        with conversationStore.locked(sessionId) as session:
+            state = conversationStore.stateOf(session)
+            result, updates = runConversationAnalysis(
+                state, app.config["API_KEY"], app.config["LLM_MODEL"],
+            )
+            if updates:
+                conversationStore.applyUpdates(session, updates)
+    except SessionNotFound:
+        return jsonify(error="대화 세션을 찾을 수 없습니다. 새 상담을 시작해 주세요."), 404
+    except KnowledgeError:
+        return jsonify(error="복지 안내 근거를 확인할 수 없습니다. 자료를 점검한 후 다시 시도해 주세요."), 503
+    status = 200 if result.get("analysisAvailable") else 503
+    return jsonify(result), status
+
+
+@app.delete("/api/interview/sessions/<sessionId>")
+def deleteConversationSession(sessionId):
+    conversationStore.delete(sessionId)
     return jsonify({"ok": True})
 
 

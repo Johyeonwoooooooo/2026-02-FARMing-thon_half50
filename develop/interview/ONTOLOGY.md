@@ -59,7 +59,14 @@
 - 응답 상태는 `clear`, `unclear`, `mistaken`, `defer`, `decline` 중 하나이고 `evidence`는 참여자 답변의 연속 부분문자열이어야 합니다. 온톨로지·정책정보 문장을 인용하면 HTTP 502로 거절합니다.
 - 검토 결과는 본인 인증이나 전자서명으로 사용하지 않습니다.
 
-## 4. 오프라인 테스트
+## 4. 실제 다차원 대화 분석(React 경로)
+
+- `knowledge.buildPolicyReferences(benefitId, snapshot)`가 TTL의 서식명·신청구분·자격/조건·처리기간/기관·사전확인·첨부서류·동의서·등급/연령 조건과 선택적 스냅샷 필드를 `id`가 붙은 `referenced_facts`로 구성합니다. TTL에 없는 항목은 만들어내지 않으며, 없는 사실은 모순이 아니라 `insufficient_evidence`로 분류하도록 LLM 프롬프트에 지시합니다.
+- 대화는 `POST /api/interview/sessions` → `POST .../turns` → `POST .../analyze` 순서로 메모리 세션에 쌓입니다. 각 발화는 `caregiver`·`senior`·`unknown` 화자를 명시하며, `unknown`은 임의로 바꾸지 않습니다.
+- LLM은 `coercion`, `leading_question`, `voluntary_intent`, `policy_understanding`, `intent`, `intent_consistency`, `deception`, `policy_consistency`를 각각 `status`·`reason`·`evidence`로 반환합니다. `policy_consistency.claims`의 `factIds`와 모든 `evidence` 인용은 실제 제공 자료/대화와 대조해 검증합니다.
+- `keyword_risks.py`의 키워드 신호는 LLM 프롬프트의 참고 후보로 들어가며, 최종 `PASS`·`RETRY`·`HOLD`·`BLOCK`은 `conversation_analysis.py`의 결정론적 종합 판정이 계산합니다. LLM 실패·형식 오류·정책 충돌·화자 불명은 자동 통과하지 않습니다.
+
+## 5. 오프라인 테스트
 
 ```powershell
 python -m pip install -r develop/interview/requirements.txt
