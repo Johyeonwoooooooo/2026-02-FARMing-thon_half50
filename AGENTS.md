@@ -1,0 +1,42 @@
+# AGENTS.md — Repository Rules for Workers & Agents
+
+이 저장소(`2026-02-FARMing-thon_half50`)에서 작업하는 모든 워커(worker)와 에이전트(agent)는 아래 규칙을 반드시 준수합니다.
+
+## 1. 프론트엔드 UI 디자인 시스템 필수 준수
+- 모든 프론트엔드 화면·컴포넌트 작업 전 반드시 [`docs/ui-design-system.md`](docs/ui-design-system.md)를 먼저 읽습니다.
+- **핵심 원칙 4가지**를 반드시 지킵니다:
+  - **1-Screen 1-Action:** 한 화면에 질문 하나, 핵심 액션 하나만 배치합니다.
+  - **Senior Readability:** 기본 본문 최소 `18px`, 버튼 최소 높이 `56px`을 유지합니다.
+  - **Thumb Zone:** 모든 주요 결정 버튼(CTA)은 화면 하단 고정으로 배치합니다.
+  - **No Clutter:** 그림자(`shadow`) 대신 배경색 대비(`#FFFFFF` vs `#F2F4F6`)와 넉넉한 여백(`p-5`, `gap-4`)으로 영역을 구분합니다.
+- **토큰 준수:** `docs/ui-design-system.md`에 정의된 색상(`#FFFFFF`, `#F2F4F6`, `#3182F6`, `#1B64DA`, `#E8F3FF`, `#191F28`, `#4E5968`, `#8B95A1`, `#00C471`, `#F04452`), 타이포그래피(`Pretendard, -apple-system, sans-serif`), 반경(`rounded-[20px]`, `rounded-[16px]`) 토큰을 그대로 사용합니다.
+- **정렬 규칙:**
+  - 1~4단계(탐색·질문·입력 화면): 좌측 정렬을 기본으로 합니다.
+  - 5단계(완료·결과 화면): `PageContainer`의 `centered` 옵션(`flex flex-col items-center text-center`)과 충분한 상단 여백(`pt-10`)을 적용합니다.
+
+## 2. 표준 컴포넌트 우선 생성 및 재사용
+- `develop/frontend/src/components/ui/` 경로에 아래 6종 표준 컴포넌트를 우선 구현하고, 이후 모든 화면에서 반드시 재사용합니다(임의 인라인 스타일·중복 컴포넌트 구현 금지):
+  1. `PageContainer` (`px-6 pb-32`, 완료 화면용 `centered` prop 지원)
+  2. `TopHeader` (좌측 뒤로가기 아이콘 + 우측 `[다시 듣기 🔊]` 알약형 버튼)
+  3. `OntologyBadge` (추론 근거 배지)
+  4. `InfoCard` (`bg-[#F2F4F6] rounded-[20px] p-5`, 제목 + 1~2줄 요약)
+  5. `SelectButton` (`min-h-[64px]`, 미선택/선택 상태 토큰 적용)
+  6. `BottomCTA` (하단 고정 주요 결정 버튼)
+- `393×852` iPhone 프레임(`.iphone-screen`) 내부 렌더링 시에는 `BottomCTA`가 전체 브라우저 뷰포트(viewport)가 아닌 iPhone 화면 컨테이너 내부 하단에 고정되도록 컨테이너 기준 배치를 유지합니다.
+
+## 3. OpenRouter API 개발 원칙(A안) & 프롬프트 규칙
+- 모든 코드 구현은 `develop/openrouter/openrouterRunner.py`를 통해 수행합니다:
+  - 일반 작업: `--mode worker` (`deepseek/deepseek-v4.1-flash`)
+  - 고난도 작업: `--mode orchestrate` (`moonshotai/kimi-k3.1-pro` 오케스트레이터 + `deepseek/deepseek-v4.1-flash` 워커)
+- 프론트엔드 코드 생성 프롬프트에는 `docs/ui-design-system.md`의 핵심 토큰과 `develop/frontend/src/components/ui/` 재사용 규칙을 반드시 포함해 UI 일관성을 유지하며, 불필요한 호출과 컨텍스트를 줄여 토큰 절약을 최우선으로 합니다.
+- OpenRouter에 입력한 프롬프트는 `.openrouter-logs/prompts.log`(Git 제외)에 무과금으로 자동 기록됩니다.
+- 음성 API 등 외부 API는 소유자의 사전 승인 없이 도입하지 않습니다.
+
+## 4. 저장소 구조·코딩·Git 규칙
+- **폴더 구조:** 저장소 루트는 `develop/`(모듈별 협업 폴더)와 `docs/`(에이전트가 읽을 필수 `.md` 문서) 2개 폴더 구조를 유지합니다.
+- **네이밍 규칙:** 변수명과 함수명은 영문 `camelCase`로 작성합니다(React 컴포넌트명만 `PascalCase` 허용).
+- **Git 브랜치 및 커밋:**
+  - 모든 작업은 `ksj` 브랜치에서만 수행합니다(`main` 직접 작업 금지).
+  - 로컬 커밋 메시지는 최소한의 필수 정보만 간결하게 작성합니다.
+  - `.env`, `.openrouter-logs/`, `node_modules/`, `dist/`는 절대 커밋하지 않습니다.
+  - `git push`, PR 생성, 브랜치 병합은 소유자 승인 전 절대 금지합니다.
