@@ -5,11 +5,13 @@ export function CaregiverGuideBanner({
   children,
   icon = null,
   className = '',
+  style,
 }) {
   return (
     <div
       role="note"
-      className={`bg-[#E8F3FF] border border-[#3182F6]/20 rounded-[16px] p-4 flex items-center gap-3 text-[#1B64DA] text-[17px] font-bold leading-[1.45] ${className}`}
+      style={{ '--stagger-index': 0, ...style }}
+      className={`anim-stagger bg-[#E8F3FF] border border-[#3182F6]/20 rounded-[16px] p-4 flex items-center gap-3 text-[#1B64DA] text-[17px] font-bold leading-[1.45] ${className}`}
     >
       <span className="shrink-0" aria-hidden="true">
         {icon ?? (

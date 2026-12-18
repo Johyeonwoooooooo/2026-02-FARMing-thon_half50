@@ -18,7 +18,7 @@ export function BottomCTA({
         onClick={onClick}
         disabled={disabled || loading}
         aria-busy={loading}
-        className="w-full h-[60px] rounded-[16px] bg-[#3182F6] active:bg-[#1B64DA] disabled:opacity-40 text-white text-[19px] font-bold flex items-center justify-center gap-2"
+        className="btn-press-calm w-full h-[60px] rounded-[16px] bg-[#3182F6] active:bg-[#1B64DA] disabled:opacity-40 text-white text-[19px] font-bold flex items-center justify-center gap-2"
       >
         {loading && (
           <Loader2 className="h-6 w-6 animate-spin" aria-hidden="true" />

@@ -59,3 +59,14 @@
   - 로컬 커밋 메시지는 최소한의 필수 정보만 간결하게 작성합니다.
   - `.env`, `.openrouter-logs/`, `node_modules/`, `dist/`는 절대 커밋하지 않습니다.
   - `git push`, PR 생성, 브랜치 병합은 소유자 승인 전 절대 금지합니다.
+
+## 5. Motion System (`A-2 + B-2 + C-2 + S-3 Slow`, `docs/ui-design-system.md` 6절)
+- 60대 이상 요양보호사와 와상 어르신이 화면 변화를 놓치지 않고 따라올 수 있도록 `cubic-bezier(0.25, 0.8, 0.25, 1)` 기반의 완만한 감속 템포와 `:root` CSS 속도 토큰(`--motion-press`, `--motion-page`, `--motion-feedback`, `--motion-stagger`, `--motion-icon`, `--motion-sheet`, `--motion-backdrop`)을 일괄 적용합니다.
+- 모든 인터랙션·전환 모션은 `develop/frontend/src/index.css`에 정의된 CSS 변수 기반 유틸리티 클래스만 사용합니다:
+  - `.btn-press-calm`: 버튼·선택 카드 눌림(`scale(0.96)` + Pressed 컬러 전환 + `-webkit-tap-highlight-color: transparent`, 비활성 버튼 제외)
+  - `.anim-page-enter`: `PageContainer` 화면 전환(페이드 + `14px` 상향 슬라이드, 부모 `key` 변경 시 재실행)
+  - `.anim-stagger`: 배너·카드·목록 순차 페이드업(`--stagger-index`는 `0~3` 최대 4단계 제한)
+  - `.anim-icon-pop`: 완료·중단·실패 화면(`5-B`, `7 failed`, `8`) 상단 `76px` 원형 상태 아이콘 부드러운 안착
+  - `.anim-sheet-up` / `.anim-backdrop`: 바텀시트 및 A4 원본 모달 열림과 배경 딤 페이드인
+- 하드코딩된 Tailwind 고정 duration 클래스(`duration-150`, `duration-200`, `duration-300`, `duration-500` 등)는 신규 도입 및 잔존을 금지하며, 반드시 `:root` CSS 변수 기반 스타일/유틸리티로 연결합니다.
+- `@media (prefers-reduced-motion: reduce)` 환경에서는 이동·확대 애니메이션을 비활성화하고 최소 색상 전환만 유지합니다.

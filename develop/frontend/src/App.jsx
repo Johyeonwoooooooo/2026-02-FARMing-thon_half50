@@ -8,9 +8,14 @@ import CameraGuideView from './views/CameraGuideView.jsx';
 import FaceVoiceVerifyView from './views/FaceVoiceVerifyView.jsx';
 import IntentFailedView from './views/IntentFailedView.jsx';
 import SignatureView from './views/SignatureView.jsx';
+import FaxSendingView from './views/FaxSendingView.jsx';
 import ReceiptView from './views/ReceiptView.jsx';
 
 import { mockSeniors } from './data/mockWelfareData.js';
+import {
+  createFallbackApplicationDocument,
+  sendFaxAndNotifyGuardian,
+} from './services/welfareApi.js';
 import { isTtsSupported, speakGuideText, stopSpeaking } from './utils/ttsHelper.js';
 
 const demoSteps = [
@@ -22,7 +27,8 @@ const demoSteps = [
   { key: '5', label: '5 안면·음성' },
   { key: '5-B', label: '5-B 중단' },
   { key: '6', label: '6 서명' },
-  { key: '7', label: '7 완료' },
+  { key: '7', label: '7 팩스 발송' },
+  { key: '8', label: '8 완료' },
 ];
 
 const deviceOuterWidth = 421;
@@ -37,14 +43,24 @@ export default function App() {
   const [ocrData, setOcrData] = useState(null);
   const [receipt, setReceipt] = useState(null);
   const [failureInfo, setFailureInfo] = useState(null);
+  const [voiceConsentAt, setVoiceConsentAt] = useState(null);
+  const [applicationDoc, setApplicationDoc] = useState(null);
+  const [faxSubState, setFaxSubState] = useState('ready');
+  const [faxProgress, setFaxProgress] = useState({
+    activeStepIndex: 0,
+    completedSteps: 0,
+    pageSent: 0,
+  });
   const [isAutoTtsEnabled, setIsAutoTtsEnabled] = useState(true);
   const [isSpeaking, setIsSpeaking] = useState(false);
-  const [isJumpBarOpen, setIsJumpBarOpen] = useState(true);
+  const [isJumpBarOpen, setIsJumpBarOpen] = useState(false);
   const [clock, setClock] = useState('');
   const [scale, setScale] = useState(1);
 
   const screenScrollRef = useRef(null);
   const firstSpeechRef = useRef(true);
+  const faxRunIdRef = useRef(0);
+  const faxNavTimerRef = useRef(null);
 
   const activeSenior = selectedSenior || mockSeniors[0];
   const activeBenefit = selectedBenefit || activeSenior.recommendedBenefits[0];
@@ -62,15 +78,35 @@ export default function App() {
     [ocrData, activeSenior],
   );
 
+  const activeApplicationDoc = useMemo(
+    () =>
+      applicationDoc ||
+      createFallbackApplicationDocument({
+        senior: activeSenior,
+        benefit: activeBenefit,
+        ocrData: activeOcrData,
+        voiceConsentAt: voiceConsentAt || defaultDemoTimestamp,
+      }),
+    [applicationDoc, activeSenior, activeBenefit, activeOcrData, voiceConsentAt],
+  );
+
   const activeReceipt = useMemo(
     () =>
       receipt || {
         success: true,
+        faxJobId: `FAX-DEMO-2026-${activeSenior.id}`,
         receiptId: `FAX-DEMO-2026-${activeSenior.id}`,
+        status: 'SENT',
         faxStatus: 'SENT',
-        sentAt: defaultDemoTimestamp,
+        recipientOrg: activeBenefit.agencyName || activeSenior.communityCenter,
         destinationAgency: activeBenefit.agencyName || activeSenior.communityCenter,
-        faxNumber: '02-3153-6800',
+        recipientFaxNumber: '02-000-0000',
+        faxNumber: '02-000-0000',
+        pageCount: 2,
+        transmittedAt: defaultDemoTimestamp,
+        sentAt: defaultDemoTimestamp,
+        auditHash: activeApplicationDoc.auditHash,
+        pdfUrl: activeApplicationDoc.pdfUrl || '',
         hasSignature: true,
         guardianNotified: true,
         guardianName: activeSenior.guardianName,
@@ -78,7 +114,7 @@ export default function App() {
         seniorName: activeSenior.name,
         benefitTitle: activeBenefit.title,
       },
-    [receipt, activeSenior, activeBenefit],
+    [receipt, activeSenior, activeBenefit, activeApplicationDoc],
   );
 
   const activeFailureInfo = useMemo(
@@ -94,7 +130,6 @@ export default function App() {
     [failureInfo],
   );
 
-  /* ---------- live HH:MM clock ---------- */
   useEffect(() => {
     const tick = () => {
       const now = new Date();
@@ -107,7 +142,6 @@ export default function App() {
     return () => clearInterval(timer);
   }, []);
 
-  /* ---------- ResizeObserver based 393x852 scaling ---------- */
   useEffect(() => {
     const computeScale = () => {
       const reserved = isJumpBarOpen ? jumpBarReservedHeight : 0;
@@ -135,7 +169,6 @@ export default function App() {
     };
   }, [isJumpBarOpen]);
 
-  /* ---------- caregiver guide texts (60+ caregiver target) ---------- */
   const guideTexts = useMemo(
     () => ({
       '0': '복지 신청 도우미 버튼을 눌러 어르신 맞춤 복지 신청을 시작해 주세요.',
@@ -146,12 +179,12 @@ export default function App() {
       '5': `${activeSenior.name} 어르신 얼굴을 화면에 맞추고, 어르신께서 직접 신청 의사를 말씀하실 수 있게 도와주세요.`,
       '5-B': `본인 신청 의사가 확인되지 않아 신청을 중단했어요. 보호자 ${activeSenior.guardianName} 님께 신청 시도 및 중단 알림을 보냈습니다.`,
       '6': '어르신 손가락으로 아래 네모 칸에 서명하실 수 있게 휴대폰을 대주세요.',
-      '7': `${activeSenior.name} 어르신의 ${activeBenefit.title} 팩스 신청이 완료되었어요. 보호자 ${activeSenior.guardianName} 님께 완료 알림을 보냈습니다.`,
+      '7': '서류가 완성되었어요. 내용을 확인한 뒤 아래 버튼을 눌러 팩스를 보내주세요.',
+      '8': `${activeSenior.name} 어르신의 ${activeBenefit.title} 팩스 신청이 완료되었어요. 보호자 ${activeSenior.guardianName} 님께 완료 알림을 보냈습니다.`,
     }),
     [activeSenior.name, activeSenior.guardianName, activeBenefit.title],
   );
 
-  /* ---------- auto TTS on step change ---------- */
   useEffect(() => {
     if (firstSpeechRef.current) {
       firstSpeechRef.current = false;
@@ -170,10 +203,19 @@ export default function App() {
     });
   }, [currentStep, isAutoTtsEnabled, guideTexts]);
 
-  /* ---------- stop speech on unmount ---------- */
   useEffect(
     () => () => {
       stopSpeaking();
+    },
+    [],
+  );
+
+  useEffect(
+    () => () => {
+      if (faxNavTimerRef.current) {
+        clearTimeout(faxNavTimerRef.current);
+        faxNavTimerRef.current = null;
+      }
     },
     [],
   );
@@ -200,11 +242,27 @@ export default function App() {
     });
   }, []);
 
-  /* ---------- navigation handlers ---------- */
   const goToStep = useCallback((step) => {
+    faxRunIdRef.current += 1;
+    if (faxNavTimerRef.current) {
+      clearTimeout(faxNavTimerRef.current);
+      faxNavTimerRef.current = null;
+    }
+    setFaxSubState('ready');
+    setFaxProgress({ activeStepIndex: 0, completedSteps: 0, pageSent: 0 });
     stopSpeaking();
     setIsSpeaking(false);
     setCurrentStep(step);
+    if (screenScrollRef.current) screenScrollRef.current.scrollTop = 0;
+  }, []);
+
+  const handleChangeFaxSubState = useCallback((nextState) => {
+    faxRunIdRef.current += 1;
+    if (faxNavTimerRef.current) {
+      clearTimeout(faxNavTimerRef.current);
+      faxNavTimerRef.current = null;
+    }
+    setFaxSubState(nextState);
     if (screenScrollRef.current) screenScrollRef.current.scrollTop = 0;
   }, []);
 
@@ -217,6 +275,8 @@ export default function App() {
       setOcrData(null);
       setReceipt(null);
       setFailureInfo(null);
+      setVoiceConsentAt(null);
+      setApplicationDoc(null);
       goToStep('2');
     },
     [goToStep],
@@ -241,7 +301,15 @@ export default function App() {
     [goToStep],
   );
   const handleCameraReady = useCallback(() => goToStep('5'), [goToStep]);
-  const handleVerifySuccess = useCallback(() => goToStep('6'), [goToStep]);
+
+  const handleVerifySuccess = useCallback(
+    (result) => {
+      setVoiceConsentAt(result?.checkedAt || new Date().toISOString());
+      goToStep('6');
+    },
+    [goToStep],
+  );
+
   const handleVerifyFail = useCallback(
     (info) => {
       setFailureInfo(info || null);
@@ -249,13 +317,70 @@ export default function App() {
     },
     [goToStep],
   );
-  const handleFaxSent = useCallback(
-    (sentReceipt) => {
-      if (sentReceipt) setReceipt(sentReceipt);
+
+  const handleDocumentReady = useCallback(
+    (generatedDoc) => {
+      if (generatedDoc) setApplicationDoc(generatedDoc);
       goToStep('7');
     },
     [goToStep],
   );
+
+  const handleFaxComplete = useCallback(
+    (sentReceipt) => {
+      if (sentReceipt) setReceipt(sentReceipt);
+      goToStep('8');
+    },
+    [goToStep],
+  );
+
+  const handleStartFaxTransmission = useCallback(
+    async (busyFlag) => {
+      faxRunIdRef.current += 1;
+      const currentRunId = faxRunIdRef.current;
+
+      if (faxNavTimerRef.current) {
+        clearTimeout(faxNavTimerRef.current);
+        faxNavTimerRef.current = null;
+      }
+
+      setFaxProgress({ activeStepIndex: 0, completedSteps: 0, pageSent: 0 });
+      setFaxSubState('sending');
+      if (screenScrollRef.current) screenScrollRef.current.scrollTop = 0;
+
+      let result = null;
+      try {
+        result = await sendFaxAndNotifyGuardian(activeApplicationDoc, {
+          simulateBusy: busyFlag,
+          onProgress: (stepIndex, sentCount) => {
+            if (faxRunIdRef.current !== currentRunId) return;
+            setFaxProgress({
+              activeStepIndex: stepIndex,
+              completedSteps: stepIndex,
+              pageSent: sentCount || 0,
+            });
+          },
+        });
+      } catch (err) {
+        result = { success: false };
+      }
+
+      if (faxRunIdRef.current !== currentRunId) return;
+
+      if (result?.success) {
+        setFaxProgress({ activeStepIndex: 3, completedSteps: 4, pageSent: 2 });
+        faxNavTimerRef.current = setTimeout(() => {
+          if (faxRunIdRef.current !== currentRunId) return;
+          handleFaxComplete(result);
+        }, 600);
+      } else {
+        setFaxSubState('failed');
+        if (screenScrollRef.current) screenScrollRef.current.scrollTop = 0;
+      }
+    },
+    [activeApplicationDoc, handleFaxComplete],
+  );
+
   const handleReturnToList = useCallback(() => goToStep('1'), [goToStep]);
 
   const handleBack = useCallback(
@@ -338,17 +463,34 @@ export default function App() {
             senior={activeSenior}
             benefit={activeBenefit}
             ocrData={activeOcrData}
-            onFaxSent={handleFaxSent}
+            voiceConsentAt={voiceConsentAt || defaultDemoTimestamp}
+            onDocumentReady={handleDocumentReady}
             onBack={() => handleBack('5')}
             {...sharedTtsProps}
           />
         );
       case '7':
         return (
+          <FaxSendingView
+            senior={activeSenior}
+            benefit={activeBenefit}
+            applicationDoc={activeApplicationDoc}
+            onFaxComplete={handleFaxComplete}
+            onBack={() => handleBack('6')}
+            faxSubState={faxSubState}
+            faxProgress={faxProgress}
+            onStartFax={handleStartFaxTransmission}
+            onChangeFaxSubState={handleChangeFaxSubState}
+            {...sharedTtsProps}
+          />
+        );
+      case '8':
+        return (
           <ReceiptView
             senior={activeSenior}
             benefit={activeBenefit}
             receipt={activeReceipt}
+            applicationDoc={activeApplicationDoc}
             onReturnToList={handleReturnToList}
             {...sharedTtsProps}
           />
@@ -360,7 +502,6 @@ export default function App() {
 
   return (
     <>
-      {/* ---------- dev / demo jump bar (outside iPhone frame) ---------- */}
       {isJumpBarOpen ? (
         <div className="fixed top-2 left-1/2 z-50 -translate-x-1/2 max-w-[96vw]">
           <div className="flex flex-wrap items-center justify-center gap-1 rounded-full border border-slate-300 bg-white/95 px-2.5 py-1 shadow-sm backdrop-blur">
@@ -408,7 +549,6 @@ export default function App() {
         </button>
       )}
 
-      {/* ---------- iPhone 393x852 frame ---------- */}
       <div
         className="phone-stage"
         style={{ paddingTop: isJumpBarOpen ? `${jumpBarReservedHeight}px` : '0px' }}
@@ -444,7 +584,12 @@ export default function App() {
                     : 'h-full w-full overflow-y-auto overflow-x-hidden bg-white'
                 }
               >
-                {renderStep()}
+                <div
+                  key={`${currentStep}-${currentStep === '7' ? faxSubState : ''}`}
+                  className={currentStep === '0' ? 'h-full w-full' : 'min-h-full w-full'}
+                >
+                  {renderStep()}
+                </div>
               </main>
 
               <div className="ios-home-indicator" />
@@ -456,7 +601,6 @@ export default function App() {
   );
 }
 
-/* ---------- status bar icons ---------- */
 function IconCellular() {
   return (
     <svg width="18" height="12" viewBox="0 0 18 12" aria-hidden="true">

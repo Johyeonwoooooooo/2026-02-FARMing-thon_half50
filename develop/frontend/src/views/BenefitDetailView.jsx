@@ -111,6 +111,8 @@ export default function BenefitDetailView({
               <SelectButton
                 key={benefit.id ?? `benefit-${benefitIndex}`}
                 selected={isActive}
+                className="anim-stagger"
+                style={{ '--stagger-index': Math.min(benefitIndex, 3) }}
                 onClick={() => onSelectBenefit(benefit)}
               >
                 <div className="text-left">
@@ -150,7 +152,12 @@ export default function BenefitDetailView({
 
       {activeBenefit && (
         <div className="mt-5">
-          <InfoCard title="선택한 혜택 안내" summary={activeBenefit.supportDetail}>
+          <InfoCard
+            className="anim-stagger"
+            style={{ '--stagger-index': Math.min(benefits.length, 3) }}
+            title="선택한 혜택 안내"
+            summary={activeBenefit.supportDetail}
+          >
             <p className="mt-2 text-[16px] font-medium text-[#8B95A1]">
               수신 기관: {activeBenefit.agencyName}
             </p>

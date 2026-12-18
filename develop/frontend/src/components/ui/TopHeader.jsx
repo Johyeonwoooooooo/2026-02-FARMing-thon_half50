@@ -15,7 +15,7 @@ export function TopHeader({
           type="button"
           onClick={onBack}
           aria-label="뒤로 가기"
-          className="-ml-3 flex min-w-[44px] min-h-[44px] shrink-0 items-center justify-center rounded-full text-[#191F28] active:bg-[#F2F4F6]"
+          className="btn-press-calm -ml-3 flex min-w-[44px] min-h-[44px] shrink-0 items-center justify-center rounded-full text-[#191F28] active:bg-[#F2F4F6]"
         >
           <ChevronLeft className="h-7 w-7" strokeWidth={2.2} aria-hidden="true" />
         </button>
@@ -37,10 +37,10 @@ export function TopHeader({
           onClick={onReplayTts}
           aria-label="안내 음성 다시 듣기"
           aria-pressed={isSpeaking}
-          className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 px-3.5 py-2 rounded-full text-[15px] font-semibold transition-colors ${
+          className={`btn-press-calm inline-flex min-h-[44px] shrink-0 items-center gap-1.5 px-3.5 py-2 rounded-full text-[15px] font-semibold ${
             isSpeaking
               ? 'bg-[#E8F3FF] text-[#1B64DA]'
-              : 'bg-[#F2F4F6] text-[#191F28]'
+              : 'bg-[#F2F4F6] text-[#191F28] active:bg-[#E8F3FF]'
           }`}
         >
           <Volume2

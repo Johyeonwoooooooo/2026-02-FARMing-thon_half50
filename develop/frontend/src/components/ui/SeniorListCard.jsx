@@ -7,12 +7,14 @@ export function SeniorListCard({
   benefitCount = 0,
   onClick,
   className = '',
+  style,
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`bg-[#F2F4F6] active:bg-[#E8F3FF] rounded-[20px] p-5 flex items-center justify-between w-full text-left transition-colors ${className}`}
+      style={style}
+      className={`btn-press-calm bg-[#F2F4F6] active:bg-[#E8F3FF] rounded-[20px] p-5 flex items-center justify-between w-full text-left ${className}`}
     >
       <span className="min-w-0">
         <span className="block text-[20px] font-bold text-[#191F28]">
