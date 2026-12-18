@@ -1,264 +1,253 @@
-* {
+/* ==========================================================================
+   Global reset / viewport
+   ========================================================================== */
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
 html,
-body {
-  height: 100%;
-}
-
-body {
-  margin: 0;
-  padding: 24px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  background: #eceff3;
-  font-family: 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
-  color: #0b2a4a;
-  -webkit-font-smoothing: antialiased;
-}
-
+body,
 #root {
+  margin: 0;
+  padding: 0;
   width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+html,
+body {
+  background: #eef1f5;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  font-family: inherit;
+  border: none;
+  background: none;
+  cursor: pointer;
+  color: inherit;
+}
+
+img {
+  max-width: 100%;
+  display: block;
+}
+
+/* ==========================================================================
+   Stage
+   ========================================================================== */
+.phone-stage {
+  width: 100vw;
+  height: 100dvh;
+  overflow: hidden;
+  background: #eef1f5;
   display: flex;
+  align-items: center;
   justify-content: center;
 }
 
-.phone-shell {
-  position: relative;
-  width: 100%;
-  max-width: 420px;
-  height: min(860px, 94dvh);
-  background: #fff;
-  border-radius: 28px;
-  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22), 0 2px 6px rgba(15, 23, 42, 0.08);
-  overflow: hidden;
+.phone-scale-box {
+  width: 421px;
+  height: 880px;
+  flex: 0 0 auto;
+  will-change: transform;
+  transform-origin: center center;
 }
 
-/* Screen 1 — static home mockup */
+/* ==========================================================================
+   iPhone device frame (dark titanium)
+   ========================================================================== */
+.iphone-device {
+  position: relative;
+  width: 421px;
+  height: 880px;
+  padding: 14px;
+  border-radius: 56px;
+  background: linear-gradient(
+    145deg,
+    #6e7278 0%,
+    #3a3d42 12%,
+    #23262b 30%,
+    #16181c 50%,
+    #23262b 70%,
+    #3a3d42 88%,
+    #6e7278 100%
+  );
+  box-shadow:
+    /* outer metallic rim highlight */
+    0 0 0 1px rgba(255, 255, 255, 0.14) inset,
+    /* inner bezel depth */
+    0 0 0 1px rgba(0, 0, 0, 0.85) inset,
+    0 2px 3px rgba(255, 255, 255, 0.18) inset,
+    /* layered 3D drop shadows */
+    0 4px 10px rgba(15, 23, 42, 0.28),
+    0 14px 34px rgba(15, 23, 42, 0.3),
+    0 32px 70px rgba(15, 23, 42, 0.34),
+    0 60px 120px rgba(15, 23, 42, 0.22);
+  isolation: isolate;
+}
+
+/* subtle metallic sheen overlay */
+.iphone-device::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 56px;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    rgba(255, 255, 255, 0.22) 0%,
+    rgba(255, 255, 255, 0.05) 14%,
+    rgba(255, 255, 255, 0) 34%,
+    rgba(255, 255, 255, 0) 62%,
+    rgba(255, 255, 255, 0.07) 84%,
+    rgba(255, 255, 255, 0.2) 100%
+  );
+  mix-blend-mode: screen;
+  z-index: 3;
+}
+
+/* ==========================================================================
+   Hardware side buttons
+   ========================================================================== */
+.hardware-button {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 4px;
+  background: linear-gradient(
+    180deg,
+    #7c8087 0%,
+    #4a4d53 22%,
+    #2a2d32 50%,
+    #4a4d53 78%,
+    #7c8087 100%
+  );
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.55) inset,
+    0 0 0 1px rgba(0, 0, 0, 0.6),
+    0 1px 2px rgba(255, 255, 255, 0.12),
+    -1px 0 3px rgba(0, 0, 0, 0.55);
+  z-index: 2;
+}
+
+/* left side */
+.hardware-button-action {
+  left: -3px;
+  top: 150px;
+  width: 4px;
+  height: 32px;
+}
+
+.hardware-button-volume-up {
+  left: -3px;
+  top: 224px;
+  width: 4px;
+  height: 64px;
+}
+
+.hardware-button-volume-down {
+  left: -3px;
+  top: 304px;
+  width: 4px;
+  height: 64px;
+}
+
+/* right side */
+.hardware-button-power {
+  right: -3px;
+  top: 250px;
+  width: 4px;
+  height: 100px;
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.55) inset,
+    0 0 0 1px rgba(0, 0, 0, 0.6),
+    0 1px 2px rgba(255, 255, 255, 0.12),
+    1px 0 3px rgba(0, 0, 0, 0.55);
+}
+
+/* ==========================================================================
+   Screen
+   ========================================================================== */
+.iphone-screen {
+  position: relative;
+  width: 393px;
+  height: 852px;
+  border-radius: 42px;
+  overflow: hidden;
+  background: #ffffff;
+  z-index: 1;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.9) inset;
+}
+
+/* ==========================================================================
+   Screen 1 — Home screen
+   ========================================================================== */
 .home-screen {
   position: absolute;
   inset: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-  background: #f6f7f9;
+  padding-top: 54px;
+  padding-bottom: 22px;
+  background: #ffffff;
 }
 
-.home-screen[aria-hidden='true'] {
+.home-screen-image {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: top center;
+  display: block;
   pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
 }
 
-.home-mockup {
-  pointer-events: none;
-  padding-bottom: 110px;
-}
-
-.app-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 14px 16px;
-  background: #fff;
-}
-
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 15px;
-  font-weight: 800;
-  color: #12365f;
-}
-
-.header-actions {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: #47566b;
-}
-
-.login-banner {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 12px 16px 0;
-  padding: 12px;
-  background: #fff;
-  border-radius: 14px;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
-}
-
-.login-banner p {
-  flex: 1;
-  margin: 0;
-  font-size: 13px;
-  color: #334155;
-}
-
-.pill-button {
-  background: #1f6feb;
-  color: #fff;
-  border-radius: 999px;
-  padding: 8px 16px;
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.main-banner {
-  position: relative;
-  margin: 12px 16px 0;
-  padding: 18px 16px 14px;
-  border-radius: 18px;
-  background: linear-gradient(135deg, #1f6feb, #4f96ff);
-  color: #fff;
-  overflow: hidden;
-}
-
-.main-banner h2 {
-  margin: 0 0 4px;
-  font-size: 16px;
-  font-weight: 800;
-}
-
-.main-banner p {
-  margin: 0 0 12px;
-  font-size: 13px;
-  opacity: 0.92;
-}
-
-.banner-button {
-  position: relative;
-  z-index: 1;
-  display: inline-block;
-  background: #fff;
-  color: #1f6feb;
-  border-radius: 999px;
-  padding: 8px 18px;
-  font-size: 13px;
-  font-weight: 800;
-}
-
-.banner-illustration {
-  position: absolute;
-  right: 4px;
-  bottom: 6px;
-}
-
-.carousel-indicator {
-  display: block;
-  margin-top: 12px;
-  font-size: 12px;
-  letter-spacing: 2px;
-  opacity: 0.85;
-}
-
-.section {
-  margin: 22px 16px 0;
-}
-
-.section-title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0 0 10px;
-  font-size: 15px;
-  font-weight: 800;
-  color: #0b2a4a;
-}
-
-.mockup-card {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 16px;
-  border-radius: 18px;
-  background: linear-gradient(135deg, #6b4ef2, #3f8efc);
-  color: #fff;
-}
-
-.mockup-card-text {
-  flex: 1;
-}
-
-.mockup-card-strong {
-  display: block;
-  font-size: 15px;
-  font-weight: 800;
-}
-
-.mockup-card-desc {
-  display: block;
-  margin-top: 4px;
-  font-size: 12.5px;
-  line-height: 1.5;
-  opacity: 0.92;
-}
-
-.video-card {
-  padding: 14px;
-  border-radius: 18px;
-  background: #fff;
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
-}
-
-.video-thumb {
-  position: relative;
-  border-radius: 12px;
-  overflow: hidden;
-  line-height: 0;
-}
-
-.badge {
-  position: absolute;
-  left: 10px;
-  top: 10px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: #1f6feb;
-  color: #fff;
-  font-size: 11px;
-  font-weight: 800;
-  line-height: 1.4;
-}
-
-.video-text {
-  margin: 10px 0 0;
-  font-size: 13px;
-  line-height: 1.6;
-  color: #334155;
-}
-
-/* Screen 1 — FAB */
+/* ==========================================================================
+   Assistant floating button
+   ========================================================================== */
 .assistant-fab {
   position: absolute;
-  right: 18px;
-  bottom: 24px;
+  right: 16px;
+  bottom: 36px;
   z-index: 9999;
+  pointer-events: auto;
+  min-height: 56px;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
-  min-height: 56px;
   padding: 0 20px;
-  border: none;
   border-radius: 999px;
   background: #0b3d91;
-  color: #fff;
-  font-family: inherit;
-  font-size: 16px;
-  font-weight: 800;
-  cursor: pointer;
-  box-shadow: 0 10px 24px rgba(11, 61, 145, 0.4);
-  transition: transform 0.2s ease, background-color 0.2s ease;
+  color: #ffffff;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.2px;
+  line-height: 1;
+  box-shadow:
+    0 3px 8px rgba(11, 61, 145, 0.32),
+    0 10px 24px rgba(11, 61, 145, 0.28);
+  transition:
+    background-color 0.18s ease,
+    transform 0.18s ease,
+    box-shadow 0.18s ease;
 }
 
 .assistant-fab:hover {
-  background: #0a3478;
+  background: #1462c9;
+  box-shadow:
+    0 4px 10px rgba(11, 61, 145, 0.38),
+    0 14px 30px rgba(11, 61, 145, 0.32);
 }
 
 .assistant-fab:active {
-  transform: scale(0.97);
+  background: #082d6d;
+  transform: translateY(1px) scale(0.98);
 }
 
 .assistant-fab:focus-visible {
@@ -266,165 +255,348 @@ body {
   outline-offset: 3px;
 }
 
-/* Screen 2 */
+.assistant-fab-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  line-height: 1;
+  flex: 0 0 auto;
+}
+
+.assistant-fab-label {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   Screen 2 — Service screen
+   ========================================================================== */
 .service-screen {
   position: absolute;
   inset: 0;
   z-index: 10000;
+  padding-top: 54px;
+  padding-bottom: 34px;
   display: flex;
   flex-direction: column;
-  background: #fff;
-  opacity: 0;
+  background: #ffffff;
+  transform: translateX(100%);
   visibility: hidden;
-  transform: translateY(16px);
-  transition: opacity 0.3s ease, transform 0.3s ease, visibility 0.3s ease;
+  pointer-events: none;
+  transition:
+    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0.32s;
 }
 
 .service-screen.is-open {
-  opacity: 1;
+  transform: translateX(0);
   visibility: visible;
-  transform: none;
+  pointer-events: auto;
 }
 
+/* header */
 .service-header {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 14px 16px;
-  border-bottom: 1px solid #e6e9ef;
-  background: #fff;
+  gap: 8px;
+  padding: 6px 12px 12px;
+  background: #ffffff;
+  border-bottom: 1px solid #e6e9ee;
+  position: relative;
+  z-index: 2;
 }
 
-.back-button {
+.service-back-button {
+  flex: 0 0 auto;
   width: 44px;
   height: 44px;
-  flex: 0 0 auto;
-  border: 2px solid #d5dbe5;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border-radius: 12px;
-  background: #fff;
-  color: #12365f;
-  font-family: inherit;
-  font-size: 20px;
+  background: #f1f4f9;
+  color: #0b3d91;
+  font-size: 22px;
+  font-weight: 700;
   line-height: 1;
-  cursor: pointer;
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease;
 }
 
-.back-button:focus-visible {
+.service-back-button:hover {
+  background: #e2e8f2;
+}
+
+.service-back-button:active {
+  background: #d3dceb;
+}
+
+.service-back-button:focus-visible {
   outline: 3px solid #ffb020;
   outline-offset: 2px;
 }
 
-.service-header h2 {
+.service-title {
+  flex: 1 1 auto;
   margin: 0;
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 800;
-  color: #0b2a4a;
+  color: #101828;
+  letter-spacing: -0.3px;
+  text-align: left;
 }
 
+/* body */
 .service-body {
   flex: 1;
   overflow-y: auto;
-  padding: 16px 16px 32px;
+  padding: 16px 16px 24px;
+  -webkit-overflow-scrolling: touch;
 }
 
 .service-intro {
-  margin: 0 0 14px;
-  font-size: 15px;
-  font-weight: 700;
-  color: #334155;
+  margin: 0 0 16px;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.6;
+  color: #344054;
+  letter-spacing: -0.2px;
 }
 
-.module-card {
+/* module list */
+.service-module-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.service-module-card {
   display: flex;
   align-items: center;
   gap: 14px;
   width: 100%;
-  min-height: 92px;
-  margin-bottom: 14px;
-  padding: 18px 16px;
-  border: 2px solid #d5dbe5;
+  min-height: 88px;
+  padding: 16px 14px;
   border-radius: 18px;
-  background: #fff;
-  font-family: inherit;
+  background: #ffffff;
+  border: 1.5px solid #dfe4ec;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
   text-align: left;
-  cursor: pointer;
-  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    transform 0.18s ease;
 }
 
-.module-card:hover {
-  border-color: #1f6feb;
+.service-module-card:hover {
+  background: #f6f8fc;
+  border-color: #c3cddd;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.1);
 }
 
-.module-card:focus-visible {
+.service-module-card:active {
+  transform: translateY(1px);
+  background: #eef3fb;
+}
+
+.service-module-card:focus-visible {
   outline: 3px solid #ffb020;
   outline-offset: 2px;
 }
 
-.module-card.is-selected {
-  border-color: #1f6feb;
+.service-module-card.is-selected {
   background: #eef4ff;
-  box-shadow: 0 0 0 3px rgba(31, 111, 235, 0.18);
+  border-color: #0b3d91;
+  box-shadow:
+    0 0 0 2px rgba(11, 61, 145, 0.18),
+    0 6px 18px rgba(11, 61, 145, 0.16);
 }
 
-.module-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.service-module-icon {
+  flex: 0 0 auto;
   width: 52px;
   height: 52px;
-  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border-radius: 14px;
-  background: #eef4ff;
-  color: #1f6feb;
+  background: #e8effc;
+  color: #0b3d91;
+  font-size: 26px;
+  line-height: 1;
 }
 
-.module-text {
+.service-module-card.is-selected .service-module-icon {
+  background: #0b3d91;
+  color: #ffffff;
+}
+
+.service-module-text {
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   flex-direction: column;
+  gap: 4px;
 }
 
-.module-title {
-  font-size: 17px;
-  font-weight: 800;
-  color: #0b2a4a;
+.service-module-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: #101828;
+  letter-spacing: -0.3px;
+  line-height: 1.35;
 }
 
-.module-desc {
-  margin-top: 4px;
+.service-module-description {
   font-size: 14px;
+  font-weight: 500;
+  color: #667085;
+  letter-spacing: -0.2px;
   line-height: 1.5;
-  color: #4a5568;
+  word-break: keep-all;
 }
 
-.notice-box {
-  margin-top: 8px;
-  padding: 16px;
-  border: 2px solid #ffb020;
+.service-module-chevron {
+  flex: 0 0 auto;
+  font-size: 20px;
+  font-weight: 700;
+  color: #98a2b3;
+  line-height: 1;
+}
+
+.service-module-card.is-selected .service-module-chevron {
+  color: #0b3d91;
+}
+
+/* notice box */
+.service-notice-box {
+  margin-top: 18px;
+  padding: 16px 16px 16px 18px;
   border-radius: 16px;
   background: #fff7e6;
-  color: #42300a;
+  border: 1.5px solid #ffd48a;
+  border-left: 6px solid #ffb020;
+  box-shadow: 0 2px 8px rgba(180, 120, 0, 0.1);
+  color: #7a4a00;
   font-size: 15px;
   font-weight: 600;
-  line-height: 1.55;
+  line-height: 1.6;
+  letter-spacing: -0.2px;
+  word-break: keep-all;
 }
 
-/* Mobile shell */
-@media (max-width: 480px) {
-  body {
-    padding: 0;
-  }
-
-  .phone-shell {
-    max-width: 100%;
-    height: 100dvh;
-    border-radius: 0;
-    box-shadow: none;
-  }
+/* ==========================================================================
+   iOS system UI
+   ========================================================================== */
+.ios-status-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 54px;
+  padding: 0 24px 0 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  z-index: 10020;
+  pointer-events: none;
+  color: #101828;
 }
 
+.ios-status-time {
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+  letter-spacing: -0.2px;
+  line-height: 1;
+}
+
+.dynamic-island {
+  position: absolute;
+  left: 50%;
+  top: 10px;
+  transform: translateX(-50%);
+  width: 120px;
+  height: 34px;
+  border-radius: 999px;
+  background: #0a0a0c;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.06) inset,
+    0 1px 3px rgba(0, 0, 0, 0.6);
+  z-index: 10021;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.dynamic-island-lens {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 32% 32%,
+    #2a3550 0%,
+    #131722 45%,
+    #05070b 100%
+  );
+  box-shadow: 0 0 0 1px rgba(90, 130, 200, 0.25) inset;
+}
+
+.ios-status-icons {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0;
+}
+
+.ios-home-indicator {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  width: 134px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.85);
+  z-index: 10020;
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   Reduced motion
+   ========================================================================== */
 @media (prefers-reduced-motion: reduce) {
-  * {
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .service-screen {
+    transition: none !important;
+  }
+
+  .assistant-fab,
+  .service-module-card,
+  .service-back-button {
+    transition: none !important;
   }
 }
