@@ -1,0 +1,17 @@
+# Downloaded ONNX models (YuNet + SFace, about 38 MB)
+/models/
+
+# Local embeddings DB (not shared)
+/db/
+
+# Local test photos, captured frames, webcam test records
+/photos/
+/test_out/
+/benchmark/webcam_data/
+
+# LFW dataset + embeddings cache
+/benchmark/data/
+/benchmark/cache/
+
+__pycache__/
+*.pyc

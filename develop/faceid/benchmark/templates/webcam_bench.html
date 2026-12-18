@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Webcam Benchmark — Face Verification</title>
+<style>
+  :root { --bg:#f4f6fa; --card:#fff; --line:#dce2ec; --text:#1c2430; --muted:#647084;
+          --blue:#1f5fbf; --orange:#e07b1a; --ok:#1e8e4e; --bad:#c8372d; --wait:#b98a00; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font-family:"Malgun Gothic","Segoe UI",system-ui,sans-serif; padding:20px; }
+  .wrap { max-width:1180px; margin:0 auto; display:grid; gap:16px; grid-template-columns: 1.1fr 1fr; }
+  @media (max-width: 900px) { .wrap { grid-template-columns: 1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 18px; }
+  .full { grid-column: 1 / -1; }
+  h1 { font-size:17px; margin:0 0 4px; }
+  h2 { font-size:14px; margin:0 0 10px; color:var(--muted); font-weight:600; }
+  .note { font-size:12px; color:var(--muted); line-height:1.5; }
+  .cam { position:relative; border-radius:10px; overflow:hidden; background:#000; aspect-ratio:4/3; margin:10px 0; }
+  video { width:100%; height:100%; object-fit:cover; transform:scaleX(-1); display:block; }
+  .badge { position:absolute; left:10px; top:10px; background:#000b; color:#fff; font-size:12px;
+           padding:5px 10px; border-radius:99px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  label { font-size:12px; color:var(--muted); display:block; margin:10px 0 4px; }
+  input[type=text], select { width:100%; padding:8px 10px; border:1px solid var(--line); border-radius:8px;
+                             background:#fff; color:var(--text); font-size:13px; }
+  select { width:auto; }
+  button { padding:9px 14px; border:0; border-radius:8px; background:var(--blue); color:#fff;
+           font-weight:700; font-size:13px; cursor:pointer; }
+  button.ghost { background:#e7ecf4; color:var(--text); }
+  button.danger { background:var(--bad); }
+  button:disabled { opacity:.45; cursor:default; }
+  .thumbs { display:flex; gap:8px; margin-top:8px; }
+  .thumbs img { width:72px; height:54px; object-fit:cover; border-radius:6px; border:1px solid var(--line); }
+  .pill { display:inline-block; padding:2px 8px; border-radius:99px; font-size:12px; background:#eef2f8; margin-right:4px; }
+  .list { margin-top:10px; font-size:13px; }
+  .list div.item { display:flex; justify-content:space-between; padding:6px 0; border-top:1px solid var(--line); }
+  .live { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px; }
+  .live .box { border:1px solid var(--line); border-radius:10px; padding:10px; }
+  .live .k { font-size:11px; color:var(--muted); }
+  .live .v { font-size:20px; font-weight:800; }
+  .status-match { color:var(--ok); } .status-no_match { color:var(--bad); }
+  .status-false_accept { color:var(--bad); } .status-rejected { color:var(--ok); }
+  .status-collecting, .status-abstain { color:var(--wait); }
+  .status-no_face, .status-quality_insufficient, .status-admin_review { color:var(--muted); }
+  table { width:100%; border-collapse:collapse; font-size:12px; }
+  th, td { border-bottom:1px solid var(--line); padding:5px 6px; text-align:left; }
+  th { color:var(--muted); font-weight:600; }
+  .scroll { max-height:260px; overflow:auto; }
+  .msg { font-size:12px; color:var(--muted); margin-top:8px; min-height:16px; }
+  .summary { margin-top:12px; font-size:13px; line-height:1.7; }
+  .summary b { color:var(--blue); }
+  .warn { color:var(--bad); font-weight:600; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card full">
+    <h1>웹캠 동일인 판정 벤치마크 도구</h1>
+    <div class="note">테스트 참여자 등록 → 웹캠 세션(5초, 25프레임) → 본인(genuine)과 다른 참여자(impostor) 비교를 세션 단위로 기록합니다.
+      원본 영상/사진은 저장하지 않고 임베딩(숫자)과 세션 점수만 저장합니다.
+      현재 임계값 <span class="pill">{{ '%.2f'|format(threshold_current) }}</span>
+      추천 임계값 <span class="pill">{{ '%.2f'|format(threshold_recommended) }}</span>
+      · 판정 규칙: 최근 15프레임 버퍼, 유효 8프레임 이상, 70% 이상 기준 통과 (참여자별 독립 버퍼).</div>
+    <div style="margin-top:10px; font-size:13px;">
+      <label style="display:inline; color:var(--text);">
+        <input type="checkbox" id="consent" /> 참여자 본인의 명시적 동의를 받았으며, 테스트 목적의 생체정보(얼굴 임베딩) 처리에 동의합니다.
+      </label>
+    </div>
+  </div>
+
+  <!-- camera + registration -->
+  <div class="card">
+    <h2>1. 카메라 · 참여자 등록</h2>
+    <div class="cam">
+      <video id="cam" autoplay playsinline muted></video>
+      <div class="badge" id="camBadge">camera off</div>
+    </div>
+    <div class="row">
+      <button id="camBtn" class="ghost">카메라 켜기</button>
+      <button id="shotBtn" disabled>사진 촬영 (최대 3장)</button>
+    </div>
+    <div class="thumbs" id="thumbs"></div>
+    <label for="label">참여자 라벨 (익명 ID가 자동 부여됩니다. 실명 입력 금지)</label>
+    <input id="label" type="text" placeholder="예: 참여자A" />
+    <div class="row" style="margin-top:10px;">
+      <button id="regBtn">참여자 등록</button>
+      <button id="clearShots" class="ghost">촬영 목록 비우기</button>
+      <button id="delAll" class="danger" style="margin-left:auto;">전체 테스트 데이터 삭제</button>
+    </div>
+    <div class="msg" id="regMsg"></div>
+    <div class="list" id="participants"></div>
+  </div>
+
+  <!-- session -->
+  <div class="card">
+    <h2>2. 웹캠 검증 세션</h2>
+    <label>앞에 서 있는 참여자 (정답)</label>
+    <select id="probeSel"></select>
+    <label>조건</label>
+    <select id="condSel">
+      {% for c, k in conditions %}<option value="{{ c }}">{{ k }} ({{ c }})</option>{% endfor %}
+    </select>
+    <div class="row" style="margin-top:12px;">
+      <button id="startBtn" disabled>세션 시작 (5초 / 25프레임)</button>
+      <span class="pill" id="sessProgress">idle</span>
+    </div>
+    <div class="live">
+      <div class="box">
+        <div class="k">본인 비교 · 현재 임계값 {{ '%.2f'|format(threshold_current) }}</div>
+        <div class="v status-collecting" id="liveCur">-</div>
+        <div class="k" id="liveCurScore">score -</div>
+      </div>
+      <div class="box">
+        <div class="k">본인 비교 · 추천 임계값 {{ '%.2f'|format(threshold_recommended) }}</div>
+        <div class="v status-collecting" id="liveRec">-</div>
+        <div class="k" id="liveRecScore">score -</div>
+      </div>
+    </div>
+    <div class="note" id="liveOther" style="margin-top:8px;"></div>
+    <div class="note" id="liveQuality" style="margin-top:4px;"></div>
+    <div class="summary" id="sessionSummary"></div>
+  </div>
+
+  <div class="card full">
+    <h2>3. 결과 (세션 단위)</h2>
+    <div class="row">
+      <button id="statsBtn" class="ghost">통계 새로고침</button>
+      <a href="/api/results.csv"><button class="ghost">CSV 다운로드</button></a>
+      <span class="msg" id="statsMsg"></span>
+    </div>
+    <div class="scroll" style="margin-top:10px;">
+      <table>
+        <thead><tr><th>time</th><th>session</th><th>probe</th><th>condition</th><th>task</th><th>target</th>
+          <th>frames</th><th>valid</th><th>quality_fail</th><th>no_face</th><th>score</th><th>cur</th><th>rec</th><th>outcome</th></tr></thead>
+        <tbody id="resBody"></tbody>
+      </table>
+    </div>
+    <div id="statsBox" class="summary"></div>
+  </div>
+</div>
+
+<script>
+const TH_CUR = {{ threshold_current }};
+const TH_REC = {{ threshold_recommended }};
+const video = document.getElementById('cam');
+const canvas = document.createElement('canvas');
+canvas.width = 320; canvas.height = 240;
+const ctx = canvas.getContext('2d');
+let stream = null, shots = [], busy = false;
+
+function dataUrl() {
+  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/jpeg', 0.7);
+}
+function msg(t) { document.getElementById('regMsg').textContent = t; }
+
+async function camOn() {
+  if (stream) return;
+  stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 }, audio: false });
+  video.srcObject = stream;
+  document.getElementById('camBadge').textContent = 'camera on';
+  document.getElementById('shotBtn').disabled = false;
+  document.getElementById('camBtn').disabled = true;
+}
+document.getElementById('camBtn').onclick = () => camOn().catch(e => {
+  document.getElementById('camBadge').textContent = 'camera error';
+  msg('카메라를 열 수 없습니다: ' + e.message);
+});
+
+document.getElementById('shotBtn').onclick = () => {
+  if (shots.length >= 3) { msg('최대 3장까지 촬영할 수 있습니다.'); return; }
+  shots.push(dataUrl());
+  renderThumbs();
+};
+
+function renderThumbs() {
+  document.getElementById('thumbs').innerHTML = shots.map(s => `<img src="${s}">`).join('');
+  msg(shots.length ? `촬영 ${shots.length}장 준비됨` : '');
+}
+document.getElementById('clearShots').onclick = () => { shots = []; renderThumbs(); };
+
+document.getElementById('regBtn').onclick = async () => {
+  const consent = document.getElementById('consent').checked;
+  if (!consent) { msg('동의 체크박스를 먼저 선택하세요.'); return; }
+  if (!shots.length) { msg('먼저 사진을 촬영하세요.'); return; }
+  const label = document.getElementById('label').value.trim() || '참여자';
+  msg('등록 중…');
+  const res = await fetch('/api/register', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ label, images: shots, consent })
+  });
+  const d = await res.json();
+  if (d.ok) {
+    msg(`등록 완료: ${d.id} (${label}) · 템플릿 ${d.templates}장` +
+      (d.skipped && d.skipped.length ? ` · 제외 ${d.skipped.length}장(${d.skipped.join(', ')})` : ''));
+    shots = []; renderThumbs();
+    await refreshState();
+  } else {
+    msg('실패: ' + d.error + (d.skipped && d.skipped.length ? ` (${d.skipped.join(', ')})` : ''));
+  }
+};
+
+async function refreshState() {
+  const d = await (await fetch('/api/state')).json();
+  const sel = document.getElementById('probeSel');
+  const prev = sel.value;
+  sel.innerHTML = d.participants.map(p => `<option value="${p.id}">${p.id} · ${p.label} (템플릿 ${p.templates}장)</option>`).join('');
+  if (d.participants.some(p => p.id === prev)) sel.value = prev;
+  document.getElementById('participants').innerHTML = d.participants.length
+    ? d.participants.map(p => `<div class="item"><span>${p.id} · ${p.label}</span><span>템플릿 ${p.templates}장</span></div>`).join('')
+    : '<div class="note">등록된 참여자가 없습니다.</div>';
+  document.getElementById('startBtn').disabled = d.participants.length === 0 || busy;
+  await loadResults();
+}
+
+document.getElementById('startBtn').onclick = async () => {
+  const consent = document.getElementById('consent').checked;
+  if (!consent) { msg('동의 체크박스를 먼저 선택하세요.'); return; }
+  if (busy) return;
+  if (!stream) { await camOn(); }
+  busy = true;
+  document.getElementById('startBtn').disabled = true;
+  document.getElementById('sessionSummary').innerHTML = '';
+  const pid = document.getElementById('probeSel').value;
+  const condition = document.getElementById('condSel').value;
+  const st = await (await fetch('/api/session/start', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ participant_id: pid, condition, consent })
+  })).json();
+  if (!st.ok) { busy = false; document.getElementById('startBtn').disabled = false; msg(st.error); return; }
+
+  const N = 25;
+  for (let i = 0; i < N; i++) {
+    document.getElementById('sessProgress').textContent = `recording ${i + 1}/${N}`;
+    const img = dataUrl();
+    const r = await (await fetch('/api/session/frame', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ session_id: st.session_id, image: img })
+    })).json();
+    if (r.ok) renderLive(r);
+    await new Promise(ok => setTimeout(ok, 200));
+  }
+  document.getElementById('sessProgress').textContent = 'finishing…';
+  const fin = await (await fetch('/api/session/finish', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ session_id: st.session_id })
+  })).json();
+  renderSummary(fin);
+  document.getElementById('sessProgress').textContent = 'done';
+  busy = false;
+  document.getElementById('startBtn').disabled = false;
+  await loadResults();
+  await loadStats();
+};
+
+function renderLive(r) {
+  const c = document.getElementById('liveCur');
+  c.textContent = r.live.status;
+  c.className = 'v status-' + r.live.status;
+  document.getElementById('liveCurScore').textContent = `score ${r.live.score} · frames ${r.live.samples}`;
+  const rc = document.getElementById('liveRec');
+  rc.textContent = r.live_recommended.status;
+  rc.className = 'v status-' + r.live_recommended.status;
+  document.getElementById('liveRecScore').textContent = `score ${r.live_recommended.score} · frames ${r.live_recommended.samples}`;
+  document.getElementById('liveOther').textContent = r.top_other
+    ? `가장 비슷한 다른 참여자: ${r.top_other.id} (${r.top_other.label}) score ${r.top_other.score} · ${r.top_other.status}` : '';
+  document.getElementById('liveQuality').textContent =
+    `frames ${r.frames} · valid ${r.face_frames} · quality_fail ${r.quality_fail_frames} · no_face ${r.no_face_frames}` +
+    (r.quality_fail ? ` · 현재 프레임 품질 미달(${r.quality_reason})` : '') +
+    (r.no_face ? ' · 현재 프레임 얼굴 미검출' : '');
+}
+
+function renderSummary(fin) {
+  const g = fin.genuine;
+  const specials = fin.special_statuses || [];
+  const html = `
+    <div>본인(genuine): <b class="status-${g.status}">${g.status}</b> · score ${g.score} · 유효 ${g.samples}프레임 · 통과율 ${g.pass_ratio_current} ·
+      현재 기준 ${g.matched_current ? '<b>통과</b>' : '미통과'} / 추천 기준 ${g.matched_recommended ? '<b>통과</b>' : '미통과'}</div>
+    <div>세션 프레임: 전체 ${fin.frames} · 유효 ${fin.face_frames} · 품질미달 ${fin.quality_fail_frames} · 미검출 ${fin.no_face_frames}</div>
+    <div>타인 비교(impostor): ${fin.impostor_trials}회 · 현재 기준 오수락 <b>${fin.false_accepts_current}</b>회 ·
+      추천 기준 오수락 <b>${fin.false_accepts_recommended}</b>회 · 별도상태 ${specials.length}회
+      ${specials.length ? '(' + specials.map(x => x.outcome).join(', ') + ')' : ''}</div>
+    <div>가장 높은 타인 점수: ${fin.top_impostor ? `${fin.top_impostor.target_id} (${fin.top_impostor.target_label}) score ${fin.top_impostor.score} · ${fin.top_impostor.outcome}` : '-'}</div>`;
+  document.getElementById('sessionSummary').innerHTML = html;
+}
+
+async function loadResults() {
+  const d = await (await fetch('/api/results?limit=150')).json();
+  document.getElementById('resBody').innerHTML = d.rows.slice().reverse().map(r => `
+    <tr><td>${r.timestamp}</td><td>${r.session_id}</td><td>${r.probe_label}</td><td>${r.condition}</td>
+      <td>${r.task}</td><td>${r.target_id} ${r.target_label}</td><td>${r.frames}</td><td>${r.face_frames}</td>
+      <td>${r.quality_fail_frames}</td><td>${r.no_face_frames}</td><td>${r.score}</td>
+      <td>${r.matched_current === '1' ? '✓' : '·'}</td><td>${r.matched_recommended === '1' ? '✓' : '·'}</td>
+      <td>${r.outcome}</td></tr>`).join('');
+}
+
+async function loadStats() {
+  const s = await (await fetch('/api/stats')).json();
+  const pct = v => (v === null ? '-' : (v * 100).toFixed(1) + '%');
+  const gs = s.genuine_status, is = s.impostor_status;
+  const fmt = o => Object.entries(o).filter(([, v]) => v > 0).map(([k, v]) => `${k} ${v}`).join(' · ') || '-';
+  document.getElementById('statsBox').innerHTML = `
+    <div>본인 세션 <b>${s.genuine_sessions}</b>회 — 상태: ${fmt(gs)}</div>
+    <div>본인 판정 기준(결정 세션만): 현재 FRR <b>${pct(s.FRR_current_decided)}</b> / 추천 FRR <b>${pct(s.FRR_recommended_decided)}</b>
+      · 전체 세션 기준: 현재 <b>${pct(s.FRR_current_all)}</b> / 추천 <b>${pct(s.FRR_recommended_all)}</b></div>
+    <div>타인 비교 <b>${s.impostor_trials}</b>회 — 상태: ${fmt(is)}</div>
+    <div>타인 판정 기준(결정 시도만): 현재 FAR <b>${pct(s.FAR_current_decided)}</b> / 추천 FAR <b>${pct(s.FAR_recommended_decided)}</b>
+      · 전체 시도 기준: 현재 <b>${pct(s.FAR_current_all)}</b> / 추천 <b>${pct(s.FAR_recommended_all)}</b></div>
+    <div class="note">별도 상태(미검출 no_face · 품질불충족 quality_insufficient · 판단유보 abstain · 관리자확인 admin_review)는
+      결정 세션 비율에서 제외되며, 전체 기준에서는 미통과로 계산됩니다.</div>`;
+  document.getElementById('statsMsg').textContent = 'updated ' + new Date().toLocaleTimeString();
+}
+
+document.getElementById('statsBtn').onclick = loadStats;
+document.getElementById('delAll').onclick = async () => {
+  if (!confirm('등록된 참여자와 모든 세션 결과를 삭제할까요? 되돌릴 수 없습니다.')) return;
+  await fetch('/api/data', { method: 'DELETE' });
+  document.getElementById('sessionSummary').innerHTML = '';
+  document.getElementById('statsBox').innerHTML = '';
+  await refreshState();
+  await loadStats();
+};
+
+refreshState().then(loadStats);
+</script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+{
+  "subset": {
+    "eligible_identities_ge4": 610,
+    "selected": 300,
+    "seed": 42,
+    "enrollment": "first 3 valid images (single = first 1)",
+    "probe": "4th valid image",
+    "probe_disjoint_from_enrollment": true
+  },
+  "conditions": [
+    "original",
+    "webcam_like_320x240_jpeg70",
+    "lowres_64",
+    "jpeg_q40",
+    "dark_0.6",
+    "bright_1.3",
+    "blur_weak",
+    "flip"
+  ],
+  "thresholds": {
+    "current_0.40": 0.4,
+    "calibrated_0.4201": 0.4201,
+    "conservative_0.4892": 0.4892
+  },
+  "note": "Artificial transforms on LFW still images; robustness stress test only, not real-world validation.",
+  "timing_seconds": 78.12843203544617
+}
