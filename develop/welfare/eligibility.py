@@ -81,22 +81,6 @@ class Eligibility:
             return binding
         return titleToForm.get(normalizedTitle(policy.title))
 
-    def formMetadata(self, formId: str) -> dict:
-        """Return the ontology label/rule/references for one of the 3 forms."""
-        if formId not in formLabels:
-            raise ValueError("unsupported ontology form")
-        form = welfare[formId]
-        if (form, RDF.type, welfare.WelfareForm) not in self.graph:
-            raise ValueError("ontology form not found")
-        return {
-            "formLabel": str(self.graph.value(form, RDFS.label) or formId),
-            "ruleSummary": str(self.graph.value(form, welfare.allowCondition) or ""),
-            "references": sorted(
-                str(self.graph.value(ref, RDFS.label) or ref)
-                for ref in self.graph.objects(form, welfare.CITED_BY)
-            ),
-        }
-
     def intValue(self, form, predicate) -> int | None:
         value = self.graph.value(form, predicate)
         return int(value) if value is not None else None

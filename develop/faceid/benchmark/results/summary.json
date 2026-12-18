@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-18 23:52:45",
+  "generated_at": "2026-12-18 23:25:36",
   "disclaimer": "LFW offline benchmark; not a NIST certification and not proof of real-world / Korean elderly service performance.",
   "dataset": {
     "people": 5749,
@@ -1091,7 +1091,7 @@
       "TNR": 0.9999280973369329
     },
     "test_both_targets_met_at_0.4201": true,
-    "note": "0.43 is derived from full-dataset A-1/A-2 distribution, not tuned on Experiment C Test. Service default SIM_THRESHOLD was set to 0.43; validate with Experiment F on real users in the actual environment."
+    "note": "0.43 is derived from full-dataset A-1/A-2 distribution, not tuned on Experiment C Test. Validate with Experiment F on real users before changing service threshold."
   },
   "artifacts": {
     "report": "develop/faceid/benchmark/results/benchmark_report.md",

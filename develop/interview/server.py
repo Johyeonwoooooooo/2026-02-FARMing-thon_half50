@@ -3,7 +3,6 @@
 import io
 import os
 import struct
-import threading
 import wave
 from pathlib import Path
 
@@ -11,13 +10,7 @@ from dotenv import dotenv_values
 from flask import Flask, abort, jsonify, render_template, request, send_from_directory
 
 from .assets import assetsDir, hashes
-from .knowledge import (
-    KnowledgeError,
-    benefits,
-    questions,
-    resolveBenefit,
-    sanitizeSnapshot,
-)
+from .knowledge import KnowledgeError, benefits, questions
 from .provider import ProviderError, transcribe
 from .review import reviewAnswer, reviewName
 
@@ -66,79 +59,12 @@ def tooLarge(_error):
     return jsonify(error="30초 이내로 답변해 주세요."), 413
 
 
-_selectionLock = threading.Lock()
-_selection = {"benefit": None, "snapshot": None}
-
-
-def sessionSummary(benefit, snapshot):
-    info = benefits[benefit]
-    return {
-        "selected": True,
-        "benefit": benefit,
-        "benefitId": info["benefitId"],
-        "ontologyForm": info["benefitId"],
-        "hasSnapshot": snapshot is not None,
-        "snapshot": None if snapshot is None else {
-            "source": snapshot.get("source"),
-            "serviceId": snapshot.get("serviceId"),
-            "title": snapshot.get("title"),
-            "fetchedAt": snapshot.get("fetchedAt"),
-            "snapshotVersion": snapshot.get("snapshotVersion"),
-        },
-    }
-
-
 @app.get("/")
 def index():
-    with _selectionLock:
-        selectedBenefit = _selection["benefit"]
-    requested = resolveBenefit(request.args.get("benefit"))
-    selectedBenefit = requested or selectedBenefit or next(iter(benefits))
     return render_template(
         "index.html", benefits=benefits, questions=questions,
-        selectedBenefit=selectedBenefit,
         ready=bool(app.config["API_KEY"]), llm=app.config["LLM_MODEL"], stt=app.config["STT_MODEL"],
     )
-
-
-@app.get("/api/session")
-def getSession():
-    with _selectionLock:
-        benefit, snapshot = _selection["benefit"], _selection["snapshot"]
-    if not benefit:
-        return jsonify({"selected": False})
-    return jsonify(sessionSummary(benefit, snapshot))
-
-
-@app.post("/api/session")
-def selectSession():
-    """Selection -> interview handoff: store one form and an optional snapshot."""
-    body = request.get_json(silent=True)
-    if not isinstance(body, dict):
-        return jsonify(error="선택한 서비스를 확인해 주세요."), 400
-    benefit = resolveBenefit(body.get("benefit", ""))
-    if not benefit:
-        return jsonify(error="지원하지 않는 서비스입니다."), 400
-    snapshot = body.get("snapshot")
-    try:
-        cleanSnapshot = (
-            sanitizeSnapshot(snapshot, benefits[benefit]["benefitId"])
-            if snapshot is not None else None
-        )
-    except KnowledgeError:
-        return jsonify(error="선택한 서비스와 정책 스냅샷이 일치하지 않거나 형식이 올바르지 않습니다."), 400
-    with _selectionLock:
-        _selection["benefit"] = benefit
-        _selection["snapshot"] = cleanSnapshot
-    return jsonify({"ok": True, **sessionSummary(benefit, cleanSnapshot)})
-
-
-@app.delete("/api/session")
-def clearSession():
-    with _selectionLock:
-        _selection["benefit"] = None
-        _selection["snapshot"] = None
-    return jsonify({"ok": True})
 
 
 @app.get("/vision/<path:name>")
@@ -173,32 +99,16 @@ def review():
     body = request.get_json(silent=True)
     if not isinstance(body, dict):
         return jsonify(error="질문과 답변을 확인해 주세요."), 400
-    step = body.get("step", "")
-    benefitRaw = body.get("benefit", "")
-    text = body.get("text", "")
-    name = body.get("name", "")
+    step, benefit, text, name = (body.get(k, "") for k in ("step", "benefit", "text", "name"))
     if (
-        not all(isinstance(v, str) for v in (step, benefitRaw, text, name))
-        or step not in questions or not 0 < len(text.strip()) <= 600
+        not all(isinstance(v, str) for v in (step, benefit, text, name))
+        or step not in questions or benefit not in benefits or not 0 < len(text.strip()) <= 600
     ):
         return jsonify(error="질문과 답변을 확인해 주세요."), 400
-    if benefitRaw.strip():
-        benefit = resolveBenefit(benefitRaw)
-    else:
-        with _selectionLock:
-            benefit = _selection["benefit"]
-    if not benefit:
-        return jsonify(error="질문과 답변을 확인해 주세요."), 400
-    with _selectionLock:
-        snapshot = (
-            _selection["snapshot"]
-            if _selection["benefit"] == benefit else None
-        )
     if step == "name":
         if not 1 <= len(name.strip()) <= 40:
             return jsonify(error="대조할 성명을 입력해 주세요."), 400
         return jsonify(reviewName(name.strip(), text.strip()))
     return jsonify(reviewAnswer(
-        app.config["API_KEY"], app.config["LLM_MODEL"], step, benefit, text.strip(),
-        snapshot if step in ("benefit", "understanding") else None,
+        app.config["API_KEY"], app.config["LLM_MODEL"], step, benefit, text.strip()
     ))

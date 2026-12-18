@@ -63,7 +63,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Webcam vs photo identity test")
     ap.add_argument("--photo", default=str(DEFAULT_PHOTO), help="reference photo path")
     ap.add_argument("--camera", default="0", help="camera index (0,1,...) or video file path")
-    ap.add_argument("--threshold", type=float, default=SIM_THRESHOLD, help=f"same-person threshold (default {SIM_THRESHOLD})")
+    ap.add_argument("--threshold", type=float, default=SIM_THRESHOLD, help="same-person threshold (default 0.40)")
     ap.add_argument("--width", type=int, default=960, help="window width")
     ap.add_argument("--no-window", action="store_true", help="print stats only, no window")
     args = ap.parse_args()

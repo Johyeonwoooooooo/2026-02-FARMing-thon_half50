@@ -21,7 +21,7 @@ PERSON_MAP_CSV = DATA_DIR / "person_map.csv"  # anon id -> original folder name 
 EMBEDDINGS_NPY = CACHE_DIR / "embeddings.npy"        # (N, 128) float32, L2-normalized
 EMBEDDINGS_META = CACHE_DIR / "embeddings_meta.json"  # status per image + timing + config
 
-# Baseline threshold evaluated in this benchmark (applied service default is 0.43)
+# Current service threshold (faceid/core.py SIM_THRESHOLD)
 CURRENT_THRESHOLD = 0.40
 
 # Threshold grid for experiment B

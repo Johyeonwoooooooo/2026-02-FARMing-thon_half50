@@ -3,7 +3,6 @@
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
-from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -23,10 +22,8 @@ from .models import (
     CatalogPage,
     Mode,
     Policy,
-    PolicySnapshot,
     RecommendationRequest,
     RecommendationResult,
-    SnapshotRequest,
     Source,
     SourceIssue,
     sources,
@@ -63,38 +60,6 @@ class Settings:
 def demoPolicies(source: Source) -> list[Policy]:
     rows = json.loads(demoPath.read_text(encoding="utf-8"))
     return [Policy(**row) for row in rows if row["source"] == source]
-
-
-def buildSnapshot(policy: Policy, formId: str, mode: Mode, eligibility: Eligibility) -> PolicySnapshot:
-    meta = eligibility.formMetadata(formId)
-    fetchedAt = datetime.now(koreaTime).isoformat(timespec="seconds")
-    content = {
-        "mode": mode,
-        "source": policy.source,
-        "serviceId": policy.serviceId,
-        "ontologyForm": formId,
-        "formLabel": meta["formLabel"],
-        "title": policy.title,
-        "provider": policy.provider,
-        "summary": policy.summary,
-        "province": policy.province,
-        "district": policy.district,
-        "lifeStage": policy.lifeStage,
-        "url": policy.url,
-        "startDate": policy.startDate,
-        "endDate": policy.endDate,
-        "supportTarget": policy.supportTarget,
-        "selectionCriteria": policy.selectionCriteria,
-        "supportDetails": policy.supportDetails,
-        "applicationMethod": policy.applicationMethod,
-        "requiredDocuments": policy.requiredDocuments,
-        "ruleSummary": meta["ruleSummary"],
-        "references": meta["references"],
-    }
-    version = sha256(
-        json.dumps(content, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
-    ).hexdigest()
-    return PolicySnapshot(snapshotVersion=version, fetchedAt=fetchedAt, **content)
 
 
 def fetchCandidates(catalog: Catalog, source: Source, maxPages: int) -> tuple[list[Policy], list[SourceIssue]]:
@@ -185,55 +150,6 @@ def createApp(settings: Settings | None = None, transport: httpx.BaseTransport |
             return {"status": "partial", "sources": results}
         statusCode = 503 if not catalog.key else 502
         return JSONResponse({"status": "failed", "sources": results}, status_code=statusCode)
-
-    @app.post("/api/welfare/snapshot", response_model=PolicySnapshot)
-    def snapshotPolicy(request: Request, body: SnapshotRequest):
-        """Freeze one selected policy for the interview.
-
-        Upstream calls:
-        - policy object supplied (from selection): 0 calls (required for private)
-        - mode=demo: 0 calls
-        - live central/local without policy: exactly 1 detail call (servId=<serviceId>)
-        """
-        catalog = request.app.state.catalog
-        eligibility = request.app.state.eligibility
-
-        if body.policy is not None:
-            if body.policy.source != body.source or body.policy.serviceId != body.serviceId:
-                raise HTTPException(422, detail={"code": "policyIdentityMismatch"})
-            policy = Policy(**body.policy.model_dump())
-        elif body.mode == "demo":
-            policy = next(
-                (item for item in demoPolicies(body.source) if item.serviceId == body.serviceId),
-                None,
-            )
-            if policy is None:
-                raise HTTPException(404, detail={"code": "policyNotFound"})
-        elif body.source == "private":
-            raise HTTPException(422, detail={"code": "privatePolicyRequired"})
-        else:
-            if not catalog.key:
-                raise HTTPException(503, detail={"code": "missingServiceKey"})
-            try:
-                policy = catalog.detail(body.source, body.serviceId)
-            except CatalogError as exc:
-                status = 503 if exc.code == "missingServiceKey" else 502
-                raise HTTPException(status, detail={"source": body.source, "code": exc.code}) from None
-
-        mapped = eligibility.formFor(policy)
-        if mapped is None:
-            raise HTTPException(422, detail={
-                "code": "unsupportedOntologyForm",
-                "source": body.source,
-                "serviceId": body.serviceId,
-            })
-        if body.formId is not None and mapped != body.formId:
-            raise HTTPException(422, detail={
-                "code": "formMismatch",
-                "ontologyForm": mapped,
-                "requestedFormId": body.formId,
-            })
-        return buildSnapshot(policy, mapped, body.mode, eligibility)
 
     @app.post("/api/welfare/recommendations", response_model=RecommendationResult)
     def recommendPolicies(request: Request, body: RecommendationRequest):

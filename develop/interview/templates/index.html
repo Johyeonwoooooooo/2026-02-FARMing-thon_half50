@@ -36,7 +36,7 @@
       <div class="case">
         <label>대조 성명<input id="name" value="김영수" maxlength="40" autocomplete="off"></label>
         <label>신청 서비스<select id="benefit">
-          {% for item in benefits %}<option{% if item == selectedBenefit %} selected{% endif %}>{{ item }}</option>{% endfor %}
+          {% for item in benefits %}<option>{{ item }}</option>{% endfor %}
         </select></label>
       </div>
     </div>
