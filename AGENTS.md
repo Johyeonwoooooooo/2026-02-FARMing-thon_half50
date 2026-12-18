@@ -43,12 +43,8 @@
   9. `IdScanFrame` (신분증 스캔 오버레이, `aspect-[1.586/1]` 투명 프레임 + 상태별 테두리 + 하단 상태 안내 알약)
 - `393×852` iPhone 프레임(`.iphone-screen`) 내부 렌더링 시에는 `.iphone-screen`의 `transform: translateZ(0)` 기준을 유지해 `BottomCTA`, 바텀시트, 모달, `IdScanFrame` 오버레이 등 `position: fixed` 요소가 전체 브라우저 뷰포트(viewport)가 아닌 iPhone 화면 컨테이너 내부에 정확히 고정되도록 합니다.
 
-## 3. OpenRouter API 개발 원칙(A안) & 프롬프트 규칙
-- 모든 코드 구현은 `develop/openrouter/openrouterRunner.py`를 통해 수행합니다:
-  - 일반 작업: `--mode worker` (`deepseek/deepseek-v4.1-flash`)
-  - 고난도 작업: `--mode orchestrate` (`moonshotai/kimi-k3.1-pro` 오케스트레이터 + `deepseek/deepseek-v4.1-flash` 워커)
+## 3. 코드 생성 프롬프트 및 외부 API 규칙
 - 프론트엔드 코드 생성 프롬프트에는 `docs/ui-design-system.md`의 핵심 토큰과 `develop/frontend/src/components/ui/` 9종 표준 컴포넌트 재사용 규칙을 반드시 포함해 UI 일관성을 유지하며, 불필요한 호출과 컨텍스트를 줄여 토큰 절약을 최우선으로 합니다.
-- OpenRouter에 입력한 프롬프트는 `.openrouter-logs/prompts.log`(Git 제외)에 무과금으로 자동 기록됩니다.
 - 음성 API 등 외부 API는 소유자의 사전 승인 없이 도입하지 않습니다.
 
 ## 4. 저장소 구조·코딩·Git 규칙
