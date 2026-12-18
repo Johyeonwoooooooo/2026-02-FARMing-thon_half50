@@ -5,7 +5,7 @@ export function SelectButton({
   badge = null,
   disabled = false,
   className = '',
-  style,
+  style = undefined,
 }) {
   return (
     <button

@@ -1,7 +1,7 @@
 import { ChevronLeft, Volume2 } from 'lucide-react';
 
 export function TopHeader({
-  onBack,
+  onBack = undefined,
   onReplayTts,
   isSpeaking = false,
   title = '',

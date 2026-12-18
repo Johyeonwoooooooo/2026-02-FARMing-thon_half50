@@ -24,8 +24,8 @@ export default function IntentFailedView({
       <InfoCard
         className="mt-6 w-full text-left anim-stagger"
         style={{ '--stagger-index': 1 }}
-        title="보호자 알림 발송 완료"
-        summary={`본인 동의가 확인되지 않아 서류는 전송되지 않았습니다. 보호자(${senior.guardianName} 님)에게 신청 시도 및 중단 알림을 발송했습니다.`}
+        title="보호자 알림 시연"
+        summary={`본인 동의가 확인되지 않아 서류는 전송되지 않았습니다. 보호자(${senior.guardianName} 님)에게 신청 시도 및 중단 알림 발송 완료(시뮬레이션).`}
       />
 
       <BottomCTA label="어르신 목록으로 돌아가기" onClick={onReturnToList} />

@@ -1,0 +1,32 @@
+{
+  "applicationType": "gradeChange",
+  "applicant": {
+    "name": "김영숙",
+    "birthDate": "1945-03-15",
+    "residentId": "450315-2012345",
+    "address": "서울특별시 종로구 사직로 161, 102동 304호",
+    "actualAddress": null,
+    "phone": "02-734-1234",
+    "mobile": "010-4521-8890",
+    "email": "youngsook.kim@example.kr",
+    "longtermCareNumber": "L2403151234",
+    "longtermCareGrade": "3등급"
+  },
+  "representative": null,
+  "hasGuardian": true,
+  "guardian": {
+    "name": "김민수",
+    "relation": "자녀",
+    "address": "서울특별시 종로구 사직로 161, 102동 304호",
+    "phone": "010-9123-4567"
+  },
+  "mailRecipient": "applicant",
+  "mailAddressType": "registeredAddress",
+  "changeReason": "최근 보행 능력 저하 및 일상생활 수행 어려움이 심화되어 장기요양등급 변경을 신청합니다.",
+  "hasInfectiousDisease": false,
+  "hasMentalIllness": false,
+  "applicationDate": "2026-12-18",
+  "signerRole": "applicant",
+  "signerName": "김영숙",
+  "signatureImage": null
+}

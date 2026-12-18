@@ -2,7 +2,7 @@ export function PageContainer({
   children,
   centered = false,
   className = '',
-  style,
+  style = undefined,
 }) {
   return (
     <div
