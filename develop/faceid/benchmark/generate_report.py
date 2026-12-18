@@ -612,7 +612,7 @@ def build_report(ev, th, rob, meta, gen, imp1, a2_hist, split_d, multi, hard, se
     A("## 5. 방법\n")
     A("- **재사용 원칙**: 기존 `faceid.FaceEngine`(YuNet + SFace, 검출 score≥0.80, NMS 0.30, top_k 5000, input 320×320, "
       "가장 큰 얼굴 1개), `Gallery`(참여자별 다중 임베딩 최대 유사도), `VideoMatcher`(window 15, min_samples 8, ratio 0.70, "
-      "3프레임 연속 미검출 시 버퍼 초기화)를 변경 없이 재사용했다. 서비스 임계값 `SIM_THRESHOLD = 0.40`도 변경하지 않았다.")
+      "3프레임 연속 미검출 시 버퍼 초기화)를 변경 없이 재사용했다. 실험 당시 서비스 임계값 `SIM_THRESHOLD = 0.40`을 그대로 사용했다.")
     A(f"- **임베딩·유사도**: 각 이미지 128-d 임베딩을 L2 정규화해 저장하고 유사도를 NumPy 행렬곱(dot)으로 계산했다. "
       f"OpenCV 코사인 유사도와 무작위 150쌍 비교 시 최대 절대 차이 {ev['cosine_equivalence_max_abs_diff']:.2e}로 동일함을 확인했다.")
     A("- **쌍 구성(중복 금지)**: 모든 쌍은 i<j 순서 없는 쌍으로 한 번만 집계했다(A-B/B-A 중복 없음). "
@@ -934,15 +934,15 @@ def build_report(ev, th, rob, meta, gen, imp1, a2_hist, split_d, multi, hard, se
 
     # 13
     A("## 13. 권장 임계값\n")
-    A("- **권장: 0.43** (LFW 전체 데이터 기준). 서비스 코드에는 반영하지 않았고, 실서비스 적용 전 별도 승인과 실제 환경 검증이 필요하다.")
+    A("- **적용·권장: 0.43** (LFW 전체 데이터 기준). 서비스 기본값 `SIM_THRESHOLD`를 0.43으로 적용했으며, 실서비스 운영 전 실제 환경 검증이 필요하다.")
     A(f"- 근거: 0.43에서 A-1 FMR {pct(s43['A1_FMR'], 6)}, A-2 FMR {pct(s43['A2_FMR'], 6)}, "
       f"전체 genuine FNMR {pct(s43['FNMR'])}로 NIST 목표 두 개를 동시에 충족한다. "
       "이는 전체 A-1/A-2 분포에서 유도한 값이며 실험 C의 Test를 보고 조정한 값이 아니다.")
     A(f"- Calibration 선택값 {CALIBRATED}는 Test(대표 1장 쌍)에서는 두 목표를 충족했지만 A-2 전체 이미지 쌍 FMR이 "
       f"{pct(s4201['A2_FMR'], 6)}로 0.01%를 초과한다. 보수적 {CONSERVATIVE}는 FMR이 매우 낮은 대신 "
       f"Test FNMR {pct(cons_test['FNMR'])}로 사용자 거부가 커진다.")
-    A("- 현재 0.40은 FMR 목표 미달이므로 유지 시 오수락 위험이 목표보다 크다. 다만 LFW는 한국 고령층 실서비스 분포가 아니므로 "
-      "0.43 역시 실험 F 웹캠 도구와 실제 참여자 데이터로 검증한 뒤 확정해야 한다.\n")
+    A("- 기존 0.40은 FMR 목표 미달이므로 유지 시 오수락 위험이 목표보다 크다. 다만 LFW는 한국 고령층 실서비스 분포가 아니므로 "
+      "0.43도 실험 F 웹캠 도구와 실제 참여자 데이터로 검증한 뒤 최종 확정해야 한다.\n")
 
     # 14
     A("## 14. 발표 핵심 3줄\n")
@@ -1085,7 +1085,7 @@ def main() -> int:
             "calibration_test_metrics_at_0.4201": cal_test["t_fmr_0.01pct"],
             "test_both_targets_met_at_0.4201": th["test"]["targets_met"]["t_fmr_0.01pct"]["both"],
             "note": "0.43 is derived from full-dataset A-1/A-2 distribution, not tuned on Experiment C Test. "
-                    "Validate with Experiment F on real users before changing service threshold.",
+                    "Service default SIM_THRESHOLD was set to 0.43; validate with Experiment F on real users in the actual environment.",
         },
         "artifacts": {
             "report": "develop/faceid/benchmark/results/benchmark_report.md",
