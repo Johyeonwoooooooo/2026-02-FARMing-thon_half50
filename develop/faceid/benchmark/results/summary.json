@@ -1,0 +1,1113 @@
+{
+  "generated_at": "2026-12-18 23:25:36",
+  "disclaimer": "LFW offline benchmark; not a NIST certification and not proof of real-world / Korean elderly service performance.",
+  "dataset": {
+    "people": 5749,
+    "images": 13233,
+    "valid_embeddings": 13233,
+    "identities_with_valid": 5749,
+    "identities_ge2_valid": 1680,
+    "source": "LFW (Labeled Faces in the Wild), https://ndownloader.figshare.com/files/5976018",
+    "sha256": "055f7d9c632d7370e6fb4afc7468d40f970c34a80d4c6f50ffec63f5a8d536c0",
+    "no_face": 0,
+    "errors": 0,
+    "multiple_faces": 1988
+  },
+  "environment": {
+    "os": "Windows 11",
+    "python": "3.13.5",
+    "cpus": 12,
+    "cv2": "4.13.0",
+    "numpy": "2.1.3",
+    "scipy": "1.15.3",
+    "sklearn": "1.6.1",
+    "matplotlib": "3.10.0",
+    "flask": "3.1.0"
+  },
+  "model_pipeline": {
+    "detector": "YuNet 2023mar (face_detection_yunet_2023mar.onnx)",
+    "recognizer": "SFace 2021dec (face_recognition_sface_2021dec.onnx)",
+    "det_input_size": [
+      320,
+      320
+    ],
+    "det_score_threshold": 0.8,
+    "det_nms": 0.3,
+    "det_top_k": 5000,
+    "embedding_dim": 128,
+    "selection": "largest face",
+    "normalization": "L2",
+    "match": "cosine",
+    "engine_module": "faceid.core.FaceEngine (unchanged)"
+  },
+  "current_threshold": 0.4,
+  "targets": {
+    "FMR_max": 0.0001,
+    "FNMR_max": 0.01,
+    "reference": "NIST SP 800-63A-4 1:1 comparison targets (not certification)"
+  },
+  "experiment_A_B_D": {
+    "genuine": {
+      "pairs": 242257,
+      "mean": 0.6842771768569946,
+      "std": 0.08662698417901993,
+      "min": -0.24095997214317322,
+      "max": 0.9857729077339172,
+      "percentiles": {
+        "p1": 0.44152483344078064,
+        "p5": 0.5380862355232239,
+        "p10": 0.5787212252616882,
+        "p25": 0.6378445029258728,
+        "p50": 0.6938952803611755,
+        "p75": 0.7423552870750427,
+        "p90": 0.7808751463890076,
+        "p95": 0.802527904510498,
+        "p99": 0.8414280414581299
+      },
+      "person_macro_mean": 0.6541805188515268,
+      "person_macro_std": 0.11073803229034683,
+      "person_macro_fnmr_current": 0.030134274500999283,
+      "pair_weighted_fnmr_current": 0.0058532880370845836,
+      "top_person_by_pairs": {
+        "p": 1870,
+        "n": 530,
+        "pairs": 140185,
+        "mean": 0.6902837157249451,
+        "min": 0.32055145502090454,
+        "max": 0.9777500033378601
+      }
+    },
+    "impostor_A1_representative": {
+      "pairs": 16522626,
+      "mean": 0.0845106840133667,
+      "std": 0.0887729823589325,
+      "min": -0.39973121881484985,
+      "max": 0.9999999403953552,
+      "percentiles": {
+        "p50": 0.0846247673034668,
+        "p90": 0.19824202358722687,
+        "p95": 0.2303299754858017,
+        "p99": 0.2903231680393219,
+        "p99.9": 0.3576986789703369,
+        "p99.99": 0.4136412441730499
+      },
+      "count_ge_current": 2991,
+      "fmr_current": 0.00018102449332206636,
+      "identities": 5749
+    },
+    "impostor_A2_all_image_pairs": {
+      "count": 87307271,
+      "mean": 0.0887313539614932,
+      "std": 0.08904491096147106,
+      "max": 0.9999999403953552,
+      "percentiles": {
+        "p50": 0.08865,
+        "p90": 0.20285000000000009,
+        "p95": 0.23515000000000008,
+        "p99": 0.29595000000000005,
+        "p99.9": 0.36524999999999996,
+        "p99.99": 0.4285500000000001
+      },
+      "count_ge_current": 24355,
+      "fmr_current": 0.00027895729325911467
+    },
+    "threshold_metrics": [
+      {
+        "threshold": 0.2,
+        "genuine_pairs": 242257,
+        "impostor_pairs": 16522626,
+        "TP": 241635,
+        "TN": 14927736,
+        "FP": 1594890,
+        "FN": 622,
+        "FMR": 0.09652763428767316,
+        "FNMR": 0.0025675212687352685,
+        "TAR": 0.9974324787312647,
+        "TNR": 0.9034723657123268,
+        "balanced_accuracy": 0.9504524222217958
+      },
+      {
+        "threshold": 0.25,
+        "genuine_pairs": 242257,
+        "impostor_pairs": 16522626,
+        "TP": 241582,
+        "TN": 16011978,
+        "FP": 510648,
+        "FN": 675,
+        "FMR": 0.030905983104622715,
+        "FNMR": 0.0027862971967786278,
+        "TAR": 0.9972137028032214,
+        "TNR": 0.9690940168953773,
+        "balanced_accuracy": 0.9831538598492994
+      },
+      {
+        "threshold": 0.3,
+        "genuine_pairs": 242257,
+        "impostor_pairs": 16522626,
+        "TP": 241501,
+        "TN": 16400208,
+        "FP": 122418,
+        "FN": 756,
+        "FMR": 0.007409112812939057,
+        "FNMR": 0.003120652860392063,
+        "TAR": 0.9968793471396079,
+        "TNR": 0.9925908871870609,
+        "balanced_accuracy": 0.9947351171633344
+      },
+      {
+        "threshold": 0.35,
+        "genuine_pairs": 242257,
+        "impostor_pairs": 16522626,
+        "TP": 241336,
+        "TN": 16500514,
+        "FP": 22112,
+        "FN": 921,
+        "FMR": 0.001338286056950027,
+        "FNMR": 0.0038017477307157274,
+        "TAR": 0.9961982522692843,
+        "TNR": 0.9986617139430499,
+        "balanced_accuracy": 0.997429983106167
+      },
+      {
+        "threshold": 0.363,
+        "genuine_pairs": 242257,
+        "impostor_pairs": 16522626,
+        "TP": 241240,
+        "TN": 16509107,
+        "FP": 13519,
+        "FN": 1017,
+        "FMR": 0.0008182113424343079,
+        "FNMR": 0.004198021109813132,
+        "TAR": 0.9958019788901868,
+        "TNR": 0.9991817886575657,
+        "balanced_accuracy": 0.9974918837738762
+      },
+      {
+        "threshold": 0.4,
+        "genuine_pairs": 242257,
+        "impostor_pairs": 16522626,
+        "TP": 240839,
+        "TN": 16519635,
+        "FP": 2991,
+        "FN": 1418,
+        "FMR": 0.00018102449332206636,
+        "FNMR": 0.0058532880370845836,
+        "TAR": 0.9941467119629154,
+        "TNR": 0.999818975506678,
+        "balanced_accuracy": 0.9969828437347967
+      },
+      {
+        "threshold": 0.45,
+        "genuine_pairs": 242257,
+        "impostor_pairs": 16522626,
+        "TP": 239503,
+        "TN": 16522299,
+        "FP": 327,
+        "FN": 2754,
+        "FMR": 1.9791042900807656e-05,
+        "FNMR": 0.011368092562856801,
+        "TAR": 0.9886319074371432,
+        "TNR": 0.9999802089570992,
+        "balanced_accuracy": 0.9943060581971213
+      },
+      {
+        "threshold": 0.5,
+        "genuine_pairs": 242257,
+        "impostor_pairs": 16522626,
+        "TP": 235932,
+        "TN": 16522555,
+        "FP": 71,
+        "FN": 6325,
+        "FMR": 4.297137755221235e-06,
+        "FNMR": 0.026108636695740473,
+        "TAR": 0.9738913633042595,
+        "TNR": 0.9999957028622448,
+        "balanced_accuracy": 0.9869435330832521
+      },
+      {
+        "threshold": 0.55,
+        "genuine_pairs": 242257,
+        "impostor_pairs": 16522626,
+        "TP": 227463,
+        "TN": 16522579,
+        "FP": 47,
+        "FN": 14794,
+        "FMR": 2.844584147822507e-06,
+        "FNMR": 0.06106737885798966,
+        "TAR": 0.9389326211420104,
+        "TNR": 0.9999971554158522,
+        "balanced_accuracy": 0.9694648882789313
+      },
+      {
+        "threshold": 0.6,
+        "genuine_pairs": 242257,
+        "impostor_pairs": 16522626,
+        "TP": 207925,
+        "TN": 16522589,
+        "FP": 37,
+        "FN": 34332,
+        "FMR": 2.2393534780730377e-06,
+        "FNMR": 0.1417172671997094,
+        "TAR": 0.8582827328002905,
+        "TNR": 0.9999977606465219,
+        "balanced_accuracy": 0.9291402467234062
+      },
+      {
+        "threshold": 0.65,
+        "genuine_pairs": 242257,
+        "impostor_pairs": 16522626,
+        "TP": 170506,
+        "TN": 16522595,
+        "FP": 31,
+        "FN": 71751,
+        "FMR": 1.8762150762233558e-06,
+        "FNMR": 0.29617720024601973,
+        "TAR": 0.7038227997539803,
+        "TNR": 0.9999981237849238,
+        "balanced_accuracy": 0.8519104617694521
+      },
+      {
+        "threshold": 0.7,
+        "genuine_pairs": 242257,
+        "impostor_pairs": 16522626,
+        "TP": 113569,
+        "TN": 16522606,
+        "FP": 20,
+        "FN": 128688,
+        "FMR": 1.2104613394989392e-06,
+        "FNMR": 0.5312044646800712,
+        "TAR": 0.46879553531992885,
+        "TNR": 0.9999987895386605,
+        "balanced_accuracy": 0.7343971624292946
+      },
+      {
+        "threshold": 0.75,
+        "genuine_pairs": 242257,
+        "impostor_pairs": 16522626,
+        "TP": 52094,
+        "TN": 16522611,
+        "FP": 15,
+        "FN": 190163,
+        "FMR": 9.078460046242044e-07,
+        "FNMR": 0.7849639019718728,
+        "TAR": 0.21503609802812715,
+        "TNR": 0.9999990921539954,
+        "balanced_accuracy": 0.6075175950910613
+      },
+      {
+        "threshold": 0.8,
+        "genuine_pairs": 242257,
+        "impostor_pairs": 16522626,
+        "TP": 13191,
+        "TN": 16522615,
+        "FP": 11,
+        "FN": 229066,
+        "FMR": 6.657537367244166e-07,
+        "FNMR": 0.9455495610033973,
+        "TAR": 0.05445043899660278,
+        "TNR": 0.9999993342462633,
+        "balanced_accuracy": 0.5272248866214331
+      }
+    ],
+    "threshold_sensitivity": [
+      {
+        "threshold": 0.4,
+        "A1_FP": 2991,
+        "A1_FMR": 0.00018102449332206636,
+        "A2_FP": 24355,
+        "A2_FMR": 0.00027895729325911467,
+        "FN": 1418,
+        "FNMR": 0.0058532880370845836,
+        "TAR": 0.9941467119629154
+      },
+      {
+        "threshold": 0.414,
+        "A1_FP": 1627,
+        "A1_FMR": 9.84710299682387e-05,
+        "A2_FP": 14595,
+        "A2_FMR": 0.00016716820755971172,
+        "FN": 1655,
+        "FNMR": 0.0068315879417313015,
+        "TAR": 0.9931684120582687
+      },
+      {
+        "threshold": 0.42,
+        "A1_FP": 1252,
+        "A1_FMR": 7.577487985263359e-05,
+        "A2_FP": 11781,
+        "A2_FMR": 0.0001349372150230191,
+        "FN": 1793,
+        "FNMR": 0.0074012309241838214,
+        "TAR": 0.9925987690758162
+      },
+      {
+        "threshold": 0.4201,
+        "A1_FP": 1242,
+        "A1_FMR": 7.516964918288412e-05,
+        "A2_FP": 11738,
+        "A2_FMR": 0.00013444470163315493,
+        "FN": 1796,
+        "FNMR": 0.007413614467280615,
+        "TAR": 0.9925863855327194
+      },
+      {
+        "threshold": 0.425,
+        "A1_FP": 993,
+        "A1_FMR": 6.0099405506122335e-05,
+        "A2_FP": 9902,
+        "A2_FMR": 0.00011341552526593117,
+        "FN": 1902,
+        "FNMR": 0.007851166323367333,
+        "TAR": 0.9921488336766326
+      },
+      {
+        "threshold": 0.429,
+        "A1_FP": 827,
+        "A1_FMR": 5.005257638828113e-05,
+        "A2_FP": 8578,
+        "A2_FMR": 9.825069437802036e-05,
+        "FN": 2022,
+        "FNMR": 0.008346508047239088,
+        "TAR": 0.9916534919527609
+      },
+      {
+        "threshold": 0.43,
+        "A1_FP": 787,
+        "A1_FMR": 4.763165370928326e-05,
+        "A2_FP": 8292,
+        "A2_FMR": 9.497490764543539e-05,
+        "FN": 2048,
+        "FNMR": 0.008453832087411304,
+        "TAR": 0.9915461679125886
+      },
+      {
+        "threshold": 0.4892,
+        "A1_FP": 84,
+        "A1_FMR": 5.083937625895544e-06,
+        "A2_FP": 1241,
+        "A2_FMR": 1.4214165507475317e-05,
+        "FN": 5316,
+        "FNMR": 0.02194363836751879,
+        "TAR": 0.9780563616324812
+      },
+      {
+        "threshold": 0.5,
+        "A1_FP": 71,
+        "A1_FMR": 4.297137755221235e-06,
+        "A2_FP": 903,
+        "A2_FMR": 1.0342781187147632e-05,
+        "FN": 6325,
+        "FNMR": 0.026108636695740473,
+        "TAR": 0.9738913633042595
+      }
+    ],
+    "curves": {
+      "auc_A1": 0.9987289394158614,
+      "auc_A2": 0.9986892694354378,
+      "eer_A1": 0.0034133895750780834,
+      "eer_threshold_A1": 0.3236391727632286,
+      "eer_A2": 0.0034958835169578077,
+      "eer_threshold_A2": 0.3291804506335278,
+      "TAR_at_FMR_0.1pct_A1": 0.9960001155797356,
+      "threshold_at_FMR_0.1pct_A1": 0.358,
+      "TAR_at_FMR_0.01pct_A1": 0.9931684120582687,
+      "threshold_at_FMR_0.01pct_A1": 0.414,
+      "TAR_at_FMR_0.001pct_A1": 0.9845246989767066,
+      "threshold_at_FMR_0.001pct_A1": 0.469,
+      "TAR_at_FMR_0.1pct_A2": 0.9957152940885093,
+      "threshold_at_FMR_0.1pct_A2": 0.366,
+      "TAR_at_FMR_0.01pct_A2": 0.9916534919527609,
+      "threshold_at_FMR_0.01pct_A2": 0.429,
+      "TAR_at_FMR_0.001pct_A2": 0.9729791089627957,
+      "threshold_at_FMR_0.001pct_A2": 0.502
+    },
+    "current_threshold_metrics": {
+      "threshold": 0.4,
+      "genuine_pairs": 242257,
+      "impostor_pairs": 16522626,
+      "TP": 240839,
+      "TN": 16519635,
+      "FP": 2991,
+      "FN": 1418,
+      "FMR": 0.00018102449332206636,
+      "FNMR": 0.0058532880370845836,
+      "TAR": 0.9941467119629154,
+      "TNR": 0.999818975506678,
+      "balanced_accuracy": 0.9969828437347967
+    },
+    "hard_negatives": {
+      "top_100_scores": [
+        0.9999999403953552,
+        0.9999997615814209,
+        0.9728268384933472,
+        0.9469229578971863,
+        0.9400922656059265,
+        0.938920795917511,
+        0.9326066970825195,
+        0.9223254919052124,
+        0.9148768186569214,
+        0.9106001257896423
+      ],
+      "distinct_identities_in_top100": 77,
+      "max_pairs_per_identity_in_top100": 34,
+      "top_identities_in_top100": [
+        {
+          "person_id": "P1521",
+          "count": 34
+        },
+        {
+          "person_id": "P2176",
+          "count": 34
+        },
+        {
+          "person_id": "P0020",
+          "count": 14
+        },
+        {
+          "person_id": "P4552",
+          "count": 14
+        },
+        {
+          "person_id": "P0794",
+          "count": 8
+        },
+        {
+          "person_id": "P1488",
+          "count": 8
+        },
+        {
+          "person_id": "P0439",
+          "count": 4
+        },
+        {
+          "person_id": "P1965",
+          "count": 4
+        },
+        {
+          "person_id": "P2921",
+          "count": 3
+        },
+        {
+          "person_id": "P0925",
+          "count": 3
+        }
+      ],
+      "top_per_rep_max": [
+        {
+          "person_id": "P0460",
+          "max_impostor_sim": 0.9999999403953552
+        },
+        {
+          "person_id": "P4647",
+          "max_impostor_sim": 0.9999999403953552
+        },
+        {
+          "person_id": "P0778",
+          "max_impostor_sim": 0.9999997615814209
+        },
+        {
+          "person_id": "P4528",
+          "max_impostor_sim": 0.9999997615814209
+        },
+        {
+          "person_id": "P1585",
+          "max_impostor_sim": 0.9728268384933472
+        },
+        {
+          "person_id": "P1650",
+          "max_impostor_sim": 0.9728268384933472
+        },
+        {
+          "person_id": "P1546",
+          "max_impostor_sim": 0.9400922656059265
+        },
+        {
+          "person_id": "P5613",
+          "max_impostor_sim": 0.9400922656059265
+        },
+        {
+          "person_id": "P1794",
+          "max_impostor_sim": 0.9326066970825195
+        },
+        {
+          "person_id": "P3593",
+          "max_impostor_sim": 0.9326066970825195
+        },
+        {
+          "person_id": "P0266",
+          "max_impostor_sim": 0.9148768186569214
+        },
+        {
+          "person_id": "P0270",
+          "max_impostor_sim": 0.9148768186569214
+        },
+        {
+          "person_id": "P2364",
+          "max_impostor_sim": 0.8856597542762756
+        },
+        {
+          "person_id": "P3328",
+          "max_impostor_sim": 0.8856597542762756
+        },
+        {
+          "person_id": "P0122",
+          "max_impostor_sim": 0.8666940331459045
+        }
+      ]
+    },
+    "hard_pair_details": {
+      "hard_negative_top10": [
+        {
+          "type": "hard_negative",
+          "rank": "1",
+          "score": "1.000000",
+          "person_a": "P0460",
+          "person_b": "P4647"
+        },
+        {
+          "type": "hard_negative",
+          "rank": "2",
+          "score": "1.000000",
+          "person_a": "P0778",
+          "person_b": "P4528"
+        },
+        {
+          "type": "hard_negative",
+          "rank": "3",
+          "score": "0.972827",
+          "person_a": "P1585",
+          "person_b": "P1650"
+        },
+        {
+          "type": "hard_negative",
+          "rank": "4",
+          "score": "0.946923",
+          "person_a": "P1521",
+          "person_b": "P2176"
+        },
+        {
+          "type": "hard_negative",
+          "rank": "5",
+          "score": "0.940092",
+          "person_a": "P1546",
+          "person_b": "P5613"
+        },
+        {
+          "type": "hard_negative",
+          "rank": "6",
+          "score": "0.938921",
+          "person_a": "P1871",
+          "person_b": "P3202"
+        },
+        {
+          "type": "hard_negative",
+          "rank": "7",
+          "score": "0.932607",
+          "person_a": "P1794",
+          "person_b": "P3593"
+        },
+        {
+          "type": "hard_negative",
+          "rank": "8",
+          "score": "0.922325",
+          "person_a": "P0439",
+          "person_b": "P1965"
+        },
+        {
+          "type": "hard_negative",
+          "rank": "9",
+          "score": "0.914877",
+          "person_a": "P0266",
+          "person_b": "P0270"
+        },
+        {
+          "type": "hard_negative",
+          "rank": "10",
+          "score": "0.910600",
+          "person_a": "P0882",
+          "person_b": "P5343"
+        }
+      ],
+      "hard_positive_lowest10": [
+        {
+          "type": "hard_positive",
+          "rank": "1",
+          "score": "-0.240960",
+          "person_a": "P5660",
+          "person_b": "P5660"
+        },
+        {
+          "type": "hard_positive",
+          "rank": "2",
+          "score": "-0.221840",
+          "person_a": "P5660",
+          "person_b": "P5660"
+        },
+        {
+          "type": "hard_positive",
+          "rank": "3",
+          "score": "-0.214740",
+          "person_a": "P5660",
+          "person_b": "P5660"
+        },
+        {
+          "type": "hard_positive",
+          "rank": "4",
+          "score": "-0.202573",
+          "person_a": "P5660",
+          "person_b": "P5660"
+        },
+        {
+          "type": "hard_positive",
+          "rank": "5",
+          "score": "-0.190109",
+          "person_a": "P5660",
+          "person_b": "P5660"
+        },
+        {
+          "type": "hard_positive",
+          "rank": "6",
+          "score": "-0.177197",
+          "person_a": "P5660",
+          "person_b": "P5660"
+        },
+        {
+          "type": "hard_positive",
+          "rank": "7",
+          "score": "-0.167478",
+          "person_a": "P5660",
+          "person_b": "P5660"
+        },
+        {
+          "type": "hard_positive",
+          "rank": "8",
+          "score": "-0.167158",
+          "person_a": "P5660",
+          "person_b": "P5660"
+        },
+        {
+          "type": "hard_positive",
+          "rank": "9",
+          "score": "-0.158463",
+          "person_a": "P5660",
+          "person_b": "P5660"
+        },
+        {
+          "type": "hard_positive",
+          "rank": "10",
+          "score": "-0.157341",
+          "person_a": "P5660",
+          "person_b": "P5660"
+        }
+      ],
+      "hard_positive_distinct_identities": 12,
+      "hard_positive_top_identities": [
+        [
+          "P3402",
+          38
+        ],
+        [
+          "P3202",
+          23
+        ],
+        [
+          "P5660",
+          22
+        ],
+        [
+          "P2921",
+          6
+        ],
+        [
+          "P3388",
+          2
+        ],
+        [
+          "P1644",
+          2
+        ],
+        [
+          "P4185",
+          2
+        ],
+        [
+          "P0977",
+          1
+        ],
+        [
+          "P1383",
+          1
+        ],
+        [
+          "P1048",
+          1
+        ]
+      ],
+      "hard_positive_negative_scores": 94,
+      "hard_negative_distinct_identity_mentions": 77
+    },
+    "multi_image_analysis": {
+      "total_pairs": 242257,
+      "identities_with_pairs": 1680,
+      "top_shares": {
+        "10": 0.8313526544124628,
+        "20": 0.8726517706402704,
+        "50": 0.923927894756395,
+        "100": 0.9545235019008739
+      },
+      "buckets": [
+        {
+          "range": "2-2",
+          "identities": 779,
+          "pairs": 779,
+          "fnmr_at_0.40": 0.03209242618741977,
+          "mean_sim": 0.6602121964056482
+        },
+        {
+          "range": "3-5",
+          "identities": 590,
+          "pairs": 3115,
+          "fnmr_at_0.40": 0.029213484751203854,
+          "mean_sim": 0.6484951422150883
+        },
+        {
+          "range": "6-10",
+          "identities": 168,
+          "pairs": 4179,
+          "fnmr_at_0.40": 0.02464703302225413,
+          "mean_sim": 0.6465305697535295
+        },
+        {
+          "range": "11-20",
+          "identities": 86,
+          "pairs": 8823,
+          "fnmr_at_0.40": 0.03456872719029808,
+          "mean_sim": 0.6369591538025615
+        },
+        {
+          "range": "21-+",
+          "identities": 57,
+          "pairs": 225361,
+          "fnmr_at_0.40": 0.00396694072621261,
+          "mean_sim": 0.6874077225518169
+        }
+      ]
+    },
+    "cosine_equivalence_max_abs_diff": 3.904733603121713e-08
+  },
+  "experiment_C_thresholds": {
+    "split": {
+      "seed": 42,
+      "calibration_fraction": 0.3,
+      "test_fraction": 0.7,
+      "calibration_identities": 1725,
+      "test_identities": 4024,
+      "calibration_genuine_pairs": 21767,
+      "calibration_impostor_pairs": 1486950,
+      "test_genuine_pairs": 220490,
+      "test_impostor_pairs": 8094276,
+      "disjoint": true
+    },
+    "calibration": {
+      "t_fmr_0.01pct_raw": 0.4200845956802368,
+      "t_fmr_0.01pct": 0.4201,
+      "t_fmr_0.001pct_raw": 0.4891749620437622,
+      "t_fmr_0.001pct": 0.4892,
+      "t_eer": 0.2889,
+      "eer": 0.010836942586557883,
+      "feasible_interval_FMR0.01pct_and_FNMR1pct": null,
+      "feasible_interval_exists": false,
+      "metrics": {
+        "t_fmr_0.01pct": {
+          "threshold": 0.4201,
+          "genuine_pairs": 21767,
+          "impostor_pairs": 1486950,
+          "TP": 21265,
+          "FN": 502,
+          "FP": 147,
+          "TN": 1486803,
+          "FMR": 9.886008271966105e-05,
+          "FNMR": 0.02306243395966371,
+          "TAR": 0.9769375660403363,
+          "TNR": 0.9999011399172804
+        },
+        "t_fmr_0.001pct": {
+          "threshold": 0.4892,
+          "genuine_pairs": 21767,
+          "impostor_pairs": 1486950,
+          "TP": 20573,
+          "FN": 1194,
+          "FP": 14,
+          "TN": 1486936,
+          "FMR": 9.415245973301052e-06,
+          "FNMR": 0.0548536775853356,
+          "TAR": 0.9451463224146645,
+          "TNR": 0.9999905847540267
+        },
+        "t_eer": {
+          "threshold": 0.2889,
+          "genuine_pairs": 21767,
+          "impostor_pairs": 1486950,
+          "TP": 21531,
+          "FN": 236,
+          "FP": 16113,
+          "TN": 1470837,
+          "FMR": 0.01083627559769999,
+          "FNMR": 0.010842100427252263,
+          "TAR": 0.9891578995727477,
+          "TNR": 0.9891637244023
+        },
+        "t_current": {
+          "threshold": 0.4,
+          "genuine_pairs": 21767,
+          "impostor_pairs": 1486950,
+          "TP": 21348,
+          "FN": 419,
+          "FP": 329,
+          "TN": 1486621,
+          "FMR": 0.00022125828037257474,
+          "FNMR": 0.019249322368723298,
+          "TAR": 0.9807506776312767,
+          "TNR": 0.9997787417196274
+        }
+      }
+    },
+    "test": {
+      "metrics": {
+        "t_fmr_0.01pct": {
+          "threshold": 0.4201,
+          "genuine_pairs": 220490,
+          "impostor_pairs": 8094276,
+          "TP": 219196,
+          "FN": 1294,
+          "FP": 582,
+          "TN": 8093694,
+          "FMR": 7.190266306708593e-05,
+          "FNMR": 0.00586874688194476,
+          "TAR": 0.9941312531180553,
+          "TNR": 0.9999280973369329
+        },
+        "t_fmr_0.001pct": {
+          "threshold": 0.4892,
+          "genuine_pairs": 220490,
+          "impostor_pairs": 8094276,
+          "TP": 216368,
+          "FN": 4122,
+          "FP": 32,
+          "TN": 8094244,
+          "FMR": 3.9534110277435564e-06,
+          "FNMR": 0.018694725384371173,
+          "TAR": 0.9813052746156288,
+          "TNR": 0.9999960465889722
+        },
+        "t_eer": {
+          "threshold": 0.2889,
+          "genuine_pairs": 220490,
+          "impostor_pairs": 8094276,
+          "TP": 219994,
+          "FN": 496,
+          "FP": 83815,
+          "TN": 8010461,
+          "FMR": 0.010354848290322693,
+          "FNMR": 0.002249535126309583,
+          "TAR": 0.9977504648736905,
+          "TNR": 0.9896451517096773
+        },
+        "t_current": {
+          "threshold": 0.4,
+          "genuine_pairs": 220490,
+          "impostor_pairs": 8094276,
+          "TP": 219491,
+          "FN": 999,
+          "FP": 1445,
+          "TN": 8092831,
+          "FMR": 0.00017852121672154496,
+          "FNMR": 0.004530817724159826,
+          "TAR": 0.9954691822758401,
+          "TNR": 0.9998214787832784
+        }
+      },
+      "eer": 0.00262387073594056,
+      "t_eer": 0.3313,
+      "targets_met": {
+        "t_fmr_0.01pct": {
+          "FMR<=0.01%": true,
+          "FNMR<=1%": true,
+          "both": true
+        },
+        "t_current": {
+          "FMR<=0.01%": false,
+          "FNMR<=1%": true,
+          "both": false
+        }
+      }
+    },
+    "confidence": {
+      "test_at_t_fmr_0.01pct": {
+        "threshold": 0.4201,
+        "impostor_pairs": 8094276,
+        "observed_fp": 582,
+        "observed_fmr": 7.190266306708593e-05,
+        "cp95_two_sided_low": 6.617913263481294e-05,
+        "cp95_two_sided_high": 7.798870412460908e-05,
+        "one_sided_95_upper_independence": 7.70018694992566e-05,
+        "unique_identities": 4024,
+        "pairs_for_rule_of_3_at_0.01pct": 29956,
+        "rule_of_3_at_this_n": 3.7063228385095836e-07,
+        "cluster_level_rule_of_3_using_identities": 0.0007455268389662028
+      },
+      "test_at_current": {
+        "threshold": 0.4,
+        "impostor_pairs": 8094276,
+        "observed_fp": 1445,
+        "observed_fmr": 0.00017852121672154496,
+        "cp95_two_sided_low": 0.00016943496363695793,
+        "cp95_two_sided_high": 0.00018796808859662217,
+        "one_sided_95_upper_independence": 0.00018644101896377017,
+        "unique_identities": 4024,
+        "pairs_for_rule_of_3_at_0.01pct": 29956,
+        "rule_of_3_at_this_n": 3.7063228385095836e-07,
+        "cluster_level_rule_of_3_using_identities": 0.0007455268389662028
+      },
+      "test_at_t_fmr_0.001pct": {
+        "threshold": 0.4892,
+        "impostor_pairs": 8094276,
+        "observed_fp": 32,
+        "observed_fmr": 3.9534110277435564e-06,
+        "cp95_two_sided_low": 2.7041317384471637e-06,
+        "cp95_two_sided_high": 5.5810322401382735e-06,
+        "one_sided_95_upper_independence": 5.3102247268233945e-06,
+        "unique_identities": 4024,
+        "pairs_for_rule_of_3_at_0.01pct": 29956,
+        "rule_of_3_at_this_n": 3.7063228385095836e-07,
+        "cluster_level_rule_of_3_using_identities": 0.0007455268389662028
+      },
+      "cluster_bootstrap_test_at_t_fmr": {
+        "B": 1000,
+        "fp_identity_pairs": 582,
+        "mean": 7.172414185036439e-05,
+        "p2.5": 6.152187051689366e-05,
+        "p97.5": 8.228345561727818e-05,
+        "max": 9.129908592195275e-05,
+        "fraction_zero": 0.0
+      },
+      "cluster_bootstrap_test_at_current": {
+        "B": 1000,
+        "fp_identity_pairs": 1445,
+        "mean": 0.0001785934900168959,
+        "p2.5": 0.00016146286585730458,
+        "p97.5": 0.0001968057427248589,
+        "max": 0.00021088976951119532,
+        "fraction_zero": 0.0
+      }
+    },
+    "timing_seconds": 23.88818383216858
+  },
+  "split_diagnostics": {
+    "cal_fnmr_0.4201": 0.02306243395966371,
+    "test_fnmr_0.4201": 0.00586874688194476,
+    "cal_mean": 0.6585874557495117,
+    "test_mean": 0.686813473701477,
+    "heavy_identity_count": 57,
+    "heavy_share_cal_pairs": 0.7187026232370102,
+    "heavy_share_test_pairs": 0.9511406412989252,
+    "small_cal_fnmr_0.4201": 0.046382492242364855,
+    "small_test_fnmr_0.4201": 0.03248862897985705,
+    "small_cal_mean": 0.6380558609962463,
+    "small_test_mean": 0.6450657844543457,
+    "cal_pairs": 21767,
+    "test_pairs": 220490,
+    "cal_ids": 1725,
+    "test_ids": 4024
+  },
+  "experiment_E_robustness": {
+    "subset": {
+      "eligible_identities_ge4": 610,
+      "selected": 300,
+      "seed": 42,
+      "enrollment": "first 3 valid images (single = first 1)",
+      "probe": "4th valid image",
+      "probe_disjoint_from_enrollment": true
+    },
+    "conditions": [
+      "original",
+      "webcam_like_320x240_jpeg70",
+      "lowres_64",
+      "jpeg_q40",
+      "dark_0.6",
+      "bright_1.3",
+      "blur_weak",
+      "flip"
+    ],
+    "thresholds": {
+      "current_0.40": 0.4,
+      "calibrated_0.4201": 0.4201,
+      "conservative_0.4892": 0.4892
+    },
+    "note": "Artificial transforms on LFW still images; robustness stress test only, not real-world validation.",
+    "timing_seconds": 78.12843203544617
+  },
+  "experiment_F_webcam_tool": {
+    "script": "develop/faceid/benchmark/webcam_test.py",
+    "template": "develop/faceid/benchmark/templates/webcam_bench.html",
+    "status": "implemented and headless logic-tested; no live human webcam validation results were generated",
+    "separate_statuses": [
+      "no_face",
+      "quality_insufficient",
+      "abstain",
+      "admin_review",
+      "match",
+      "no_match",
+      "false_accept",
+      "rejected",
+      "collecting"
+    ],
+    "session_logic": {
+      "window": 15,
+      "min_samples": 8,
+      "pass_ratio": 0.7,
+      "consecutive_miss_reset": 3,
+      "independent_buffers_per_participant": true
+    }
+  },
+  "recommendation": {
+    "threshold": 0.43,
+    "calibration_selected_threshold": 0.4201,
+    "conservative_calibration_threshold": 0.4892,
+    "A1_FMR": 4.763165370928326e-05,
+    "A2_FMR": 9.497490764543539e-05,
+    "FNMR": 0.008453832087411304,
+    "calibration_test_metrics_at_0.4201": {
+      "threshold": 0.4201,
+      "genuine_pairs": 220490,
+      "impostor_pairs": 8094276,
+      "TP": 219196,
+      "FN": 1294,
+      "FP": 582,
+      "TN": 8093694,
+      "FMR": 7.190266306708593e-05,
+      "FNMR": 0.00586874688194476,
+      "TAR": 0.9941312531180553,
+      "TNR": 0.9999280973369329
+    },
+    "test_both_targets_met_at_0.4201": true,
+    "note": "0.43 is derived from full-dataset A-1/A-2 distribution, not tuned on Experiment C Test. Validate with Experiment F on real users before changing service threshold."
+  },
+  "artifacts": {
+    "report": "develop/faceid/benchmark/results/benchmark_report.md",
+    "threshold_metrics_csv": "develop/faceid/benchmark/results/threshold_metrics.csv",
+    "genuine_scores": "develop/faceid/benchmark/results/genuine_scores.npy",
+    "impostor_scores": "develop/faceid/benchmark/results/impostor_scores.npz",
+    "hard_negative_pairs_csv": "develop/faceid/benchmark/results/hard_negative_pairs.csv",
+    "robustness_results_csv": "develop/faceid/benchmark/results/robustness_results.csv",
+    "calibration_test_metrics_csv": "develop/faceid/benchmark/results/calibration_test_metrics.csv",
+    "genuine_per_person_csv": "develop/faceid/benchmark/results/genuine_per_person.csv",
+    "figures": [
+      "develop/faceid/benchmark/figures/similarity_distribution.png|.svg",
+      "develop/faceid/benchmark/figures/roc_curve.png|.svg",
+      "develop/faceid/benchmark/figures/threshold_analysis.png|.svg",
+      "develop/faceid/benchmark/figures/threshold_comparison.png|.svg",
+      "develop/faceid/benchmark/figures/robustness.png|.svg"
+    ]
+  }
+}

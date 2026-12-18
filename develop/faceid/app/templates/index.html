@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>얼굴 동일인 판정 데모</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --card: #181b22;
+    --line: #2a2f3a;
+    --text: #e8eaed;
+    --muted: #9aa3b2;
+    --ok: #3ecf7a;
+    --bad: #e2574c;
+    --wait: #e8b93c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: "Pretendard", "Malgun Gothic", system-ui, sans-serif;
+    display: flex; justify-content: center; padding: 24px;
+  }
+  .wrap { width: min(1080px, 100%); display: grid; grid-template-columns: 1.4fr 1fr; gap: 20px; }
+  @media (max-width: 860px) { .wrap { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 16px; }
+  .cam { position: relative; border-radius: 10px; overflow: hidden; background: #000; aspect-ratio: 4/3; }
+  video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: block; }
+  .badge {
+    position: absolute; left: 12px; top: 12px; padding: 7px 12px; border-radius: 999px;
+    font-size: 13px; font-weight: 700; background: #000a; backdrop-filter: blur(6px);
+  }
+  .status { display: flex; align-items: center; gap: 12px; margin: 16px 0 6px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--muted); flex: none; }
+  .label { font-size: 17px; font-weight: 700; }
+  .who { color: var(--muted); font-size: 13px; }
+  .bar { height: 8px; background: #22262f; border-radius: 99px; overflow: hidden; margin-top: 12px; position: relative; }
+  .bar > i { display: block; height: 100%; width: 0; background: var(--muted); transition: width .15s ease; }
+  .mark { position: absolute; top: -4px; bottom: -4px; width: 2px; background: #ffffff88; }
+  .row { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; margin-top: 6px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 14px 0 6px; }
+  input[type=text], input[type=file] {
+    width: 100%; padding: 10px 12px; border-radius: 9px; border: 1px solid var(--line);
+    background: #12151b; color: var(--text); font-size: 14px;
+  }
+  button {
+    width: 100%; margin-top: 12px; padding: 11px 14px; border-radius: 9px; border: 0;
+    background: #2f6bff; color: #fff; font-size: 14px; font-weight: 700; cursor: pointer;
+  }
+  button:disabled { opacity: .5; cursor: default; }
+  button.ghost { background: #232833; color: var(--text); }
+  .list { margin-top: 14px; font-size: 13px; }
+  .list div { display: flex; justify-content: space-between; padding: 8px 0; border-top: 1px solid var(--line); }
+  .msg { font-size: 13px; margin-top: 10px; color: var(--muted); min-height: 18px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <h1>얼굴 동일인 판정</h1>
+    <div class="sub">카메라에 얼굴을 비추면 등록된 사진과 비교합니다.</div>
+    <div class="cam">
+      <video id="cam" autoplay playsinline muted></video>
+      <div class="badge" id="badge">준비 중</div>
+    </div>
+    <div class="status">
+      <span class="dot" id="dot"></span>
+      <div>
+        <div class="label" id="label">카메라를 기다리는 중</div>
+        <div class="who" id="who">&nbsp;</div>
+      </div>
+    </div>
+    <div class="bar">
+      <i id="fill"></i>
+      <span class="mark" id="mark"></span>
+    </div>
+    <div class="row">
+      <span id="score">유사도 0.000</span>
+      <span id="frames">프레임 0</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h1>사진 등록</h1>
+    <div class="sub">얼굴이 잘 보이는 정면 사진을 1~3장 넣으세요. 원본은 저장되지 않고 숫자 특징만 저장됩니다.</div>
+    <label for="pid">사람 ID</label>
+    <input id="pid" type="text" placeholder="예: kim" />
+    <label for="file">사진 파일</label>
+    <input id="file" type="file" accept="image/*" multiple />
+    <button id="enrollBtn">등록하기</button>
+    <button id="resetBtn" class="ghost">판정 기록 초기화</button>
+    <div class="msg" id="msg"></div>
+    <div class="list" id="people"></div>
+  </div>
+</div>
+
+<script>
+const THRESHOLD = {{ threshold }};
+const video = document.getElementById('cam');
+const badge = document.getElementById('badge');
+const dot = document.getElementById('dot');
+const label = document.getElementById('label');
+const who = document.getElementById('who');
+const fill = document.getElementById('fill');
+const scoreEl = document.getElementById('score');
+const framesEl = document.getElementById('frames');
+const msg = document.getElementById('msg');
+const peopleEl = document.getElementById('people');
+
+const COLORS = {
+  match: 'var(--ok)',
+  no_match: 'var(--bad)',
+  no_face: '#7b8494',
+  collecting: 'var(--wait)',
+  error: 'var(--bad)',
+};
+
+document.getElementById('mark').style.left = (THRESHOLD * 100) + '%';
+
+const canvas = document.createElement('canvas');
+canvas.width = 320;
+canvas.height = 240;
+const ctx = canvas.getContext('2d');
+
+let running = false;
+
+async function startCamera() {
+  const stream = await navigator.mediaDevices.getUserMedia({
+    video: { width: 640, height: 480, facingMode: 'user' },
+    audio: false,
+  });
+  video.srcObject = stream;
+  running = true;
+  loop();
+}
+
+function render(data) {
+  const color = COLORS[data.status] || '#7b8494';
+  dot.style.background = color;
+  fill.style.background = color;
+  label.textContent = data.message || data.status;
+  who.textContent = data.person_id ? `등록 ID: ${data.person_id}` : '';
+  fill.style.width = Math.max(0, Math.min(1, data.score)) * 100 + '%';
+  scoreEl.textContent = '유사도 ' + (data.score || 0).toFixed(3);
+  framesEl.textContent = '프레임 ' + (data.samples || 0);
+  badge.textContent = data.status === 'match' ? '본인 확인' : '확인 중';
+  badge.style.color = color;
+}
+
+async function loop() {
+  if (!running) return;
+  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+  const image = canvas.toDataURL('image/jpeg', 0.7);
+  try {
+    const res = await fetch('/api/verify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ image }),
+    });
+    render(await res.json());
+  } catch (e) {
+    render({ status: 'error', message: '서버 연결 실패', score: 0, samples: 0 });
+  }
+  setTimeout(loop, 200);
+}
+
+async function loadPeople() {
+  const res = await fetch('/api/people');
+  const data = await res.json();
+  if (!data.people.length) {
+    peopleEl.innerHTML = '<div><span>등록된 사람 없음</span></div>';
+    return;
+  }
+  peopleEl.innerHTML = data.people
+    .map(p => `<div><span>${p.id}</span><span>사진 ${p.photos}장</span></div>`)
+    .join('');
+}
+
+document.getElementById('enrollBtn').onclick = async () => {
+  const pid = document.getElementById('pid').value.trim();
+  const files = [...document.getElementById('file').files];
+  if (!pid) { msg.textContent = '사람 ID를 입력하세요.'; return; }
+  if (!files.length) { msg.textContent = '사진을 선택하세요.'; return; }
+
+  msg.textContent = '등록 중…';
+  const images = [];
+  for (const f of files) {
+    images.push(await new Promise((ok, no) => {
+      const r = new FileReader();
+      r.onload = () => ok(r.result);
+      r.onerror = no;
+      r.readAsDataURL(f);
+    }));
+  }
+
+  const res = await fetch('/api/enroll', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ person_id: pid, images }),
+  });
+  const data = await res.json();
+  msg.textContent = data.ok
+    ? `${pid} 등록 완료 (${data.added}장)` + (data.skipped.length ? ` / 건너뜀 ${data.skipped.length}장` : '')
+    : '실패: ' + data.error;
+  loadPeople();
+};
+
+document.getElementById('resetBtn').onclick = async () => {
+  await fetch('/api/reset', { method: 'POST' });
+  msg.textContent = '판정 기록을 초기화했습니다.';
+};
+
+startCamera().catch(() => {
+  render({ status: 'error', message: '카메라를 열 수 없습니다', score: 0, samples: 0 });
+});
+loadPeople();
+</script>
+</body>
+</html>

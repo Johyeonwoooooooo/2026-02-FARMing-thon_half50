@@ -1,0 +1,9 @@
+opencv-python>=4.8
+numpy
+flask
+matplotlib
+scipy
+scikit-learn
+seaborn
+tqdm
+requests
