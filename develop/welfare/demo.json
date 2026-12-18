@@ -1,0 +1,36 @@
+[
+  {
+    "source": "central",
+    "serviceId": "DEMO-EQUIPMENT",
+    "title": "복지용구 추가급여 신청",
+    "provider": "국민건강보험공단",
+    "summary": "기존 복지용구 급여확인서를 확인하고 추가급여 신청을 준비합니다.",
+    "lifeStage": "노년"
+  },
+  {
+    "source": "central",
+    "serviceId": "DEMO-GRADE",
+    "title": "장기요양등급 변경신청",
+    "provider": "국민건강보험공단",
+    "summary": "신체·인지 상태가 달라진 기존 수급자의 등급 변경 신청을 준비합니다.",
+    "lifeStage": "노년"
+  },
+  {
+    "source": "local",
+    "serviceId": "DEMO-CARE",
+    "title": "의료·요양 통합돌봄",
+    "provider": "가상 구청",
+    "province": "서울특별시",
+    "district": "중구",
+    "summary": "복합 돌봄이 필요한 어르신의 통합지원 신청을 준비합니다.",
+    "lifeStage": "노년"
+  },
+  {
+    "source": "private",
+    "serviceId": "DEMO-MEAL",
+    "title": "가상 복지관 식사 지원",
+    "provider": "가상 복지관",
+    "summary": "복지관이 운영하는 어르신 식사 지원 사업 예시입니다.",
+    "lifeStage": "노년"
+  }
+]
