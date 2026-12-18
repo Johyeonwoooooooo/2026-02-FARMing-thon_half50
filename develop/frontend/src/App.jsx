@@ -16,7 +16,13 @@ import {
   createFallbackApplicationDocument,
   sendFaxAndNotifyGuardian,
 } from './services/welfareApi.js';
-import { guideTexts, playStepGuideAudio, stopGuideAudio } from './utils/guideAudio.js';
+import {
+  guideTexts,
+  playGuideMessage,
+  playStepGuideAudio,
+  stopGuideAudio,
+} from './utils/guideAudio.js';
+import { buildScenarioCopy } from './utils/scenarioHelper.js';
 
 const demoSteps = [
   { key: '0', label: '0 기존앱' },
@@ -25,7 +31,8 @@ const demoSteps = [
   { key: '3', label: '3 신분증' },
   { key: '4', label: '4 가이드' },
   { key: '5', label: '5 안면·음성' },
-  { key: '5-B', label: '5-B 중단' },
+  { key: '5-B', label: '5-B 의사중단' },
+  { key: '5-C', label: '5-C 강압차단' },
   { key: '6', label: '6 서명' },
   { key: '7', label: '7 팩스 발송' },
   { key: '8', label: '8 완료' },
@@ -61,6 +68,7 @@ export default function App() {
   const firstSpeechRef = useRef(true);
   const faxRunIdRef = useRef(0);
   const faxNavTimerRef = useRef(null);
+  const dynamicTtsTextRef = useRef('');
 
   useEffect(() => {
     return () => {
@@ -123,18 +131,47 @@ export default function App() {
     [receipt, activeSenior, activeBenefit, activeApplicationDoc],
   );
 
-  const activeFailureInfo = useMemo(
-    () =>
-      failureInfo || {
+  const scenarioCopy = useMemo(
+    () => buildScenarioCopy({ seniorName: activeSenior?.name, benefit: activeBenefit }),
+    [activeSenior, activeBenefit],
+  );
+
+  const activeFailureInfo = useMemo(() => {
+    if (currentStep === '5-C') {
+      if (failureInfo?.blockType === 'coercion') return failureInfo;
+      return {
         success: false,
         verified: false,
         intentConfirmed: false,
-        errorCode: 'INTENT_NOT_CONFIRMED',
-        message: '어르신의 신청 의사가 명확히 확인되지 않았습니다.',
+        blockType: 'coercion',
+        errorCode: 'COERCION_DETECTED',
+        judgmentLabel: 'LLM 판정: BLOCK (강압 · 재촉 감지)',
+        message: '신청 과정에서 강압적 유도 및 재촉 정황이 감지되었습니다.',
+        caregiverUtterance: scenarioCopy.step2.scripts.coercion.caregiver,
+        transcript: scenarioCopy.step2.scripts.coercion.senior,
         checkedAt: defaultDemoTimestamp,
-      },
-    [failureInfo],
-  );
+      };
+    }
+
+    if (failureInfo && failureInfo.blockType !== 'coercion') {
+      return {
+        ...failureInfo,
+        blockType: 'unconfirmed',
+      };
+    }
+
+    return {
+      success: false,
+      verified: false,
+      intentConfirmed: false,
+      blockType: 'unconfirmed',
+      errorCode: 'INTENT_NOT_CONFIRMED',
+      judgmentLabel: 'LLM 판정: BLOCK (자발적 신청 의사 확인 불가)',
+      message: '어르신의 자발적 신청 의사가 확인되지 않았습니다.',
+      transcript: scenarioCopy.step2.scripts.unconfirmed.senior,
+      checkedAt: defaultDemoTimestamp,
+    };
+  }, [currentStep, failureInfo, scenarioCopy]);
 
   useEffect(() => {
     const tick = () => {
@@ -175,6 +212,31 @@ export default function App() {
     };
   }, [isJumpBarOpen]);
 
+  const playDynamicTts = useCallback(
+    (text, force = false) => {
+      const target = typeof text === 'string' && text.trim() ? text.trim() : '';
+      if (target) {
+        dynamicTtsTextRef.current = target;
+      }
+      if (!target) return;
+      if (!force && !isAutoTtsEnabled) return;
+
+      playGuideMessage(target, {
+        onPlay: () => setIsSpeaking(true),
+        onEnd: () => setIsSpeaking(false),
+        onError: () => setIsSpeaking(false),
+      });
+    },
+    [isAutoTtsEnabled],
+  );
+
+  const handleSpeakDynamicTts = useCallback(
+    (text) => {
+      playDynamicTts(text, false);
+    },
+    [playDynamicTts],
+  );
+
   useEffect(() => {
     if (firstSpeechRef.current) {
       firstSpeechRef.current = false;
@@ -183,6 +245,30 @@ export default function App() {
     if (!isAutoTtsEnabled || currentStep === '0') {
       stopGuideAudio(() => setIsSpeaking(false));
       return;
+    }
+
+    if (currentStep === '5') {
+      return () => {
+        stopGuideAudio(() => setIsSpeaking(false));
+      };
+    }
+
+    const dynamicTtsByStep = {
+      '5-B': scenarioCopy.blockUnconfirmed.ttsText,
+      '5-C': scenarioCopy.blockCoercion.ttsText,
+      '6': scenarioCopy.step4.ttsText,
+      '8': scenarioCopy.complete.ttsText,
+    };
+
+    if (dynamicTtsByStep[currentStep]) {
+      playGuideMessage(dynamicTtsByStep[currentStep], {
+        onPlay: () => setIsSpeaking(true),
+        onEnd: () => setIsSpeaking(false),
+        onError: () => setIsSpeaking(false),
+      });
+      return () => {
+        stopGuideAudio(() => setIsSpeaking(false));
+      };
     }
 
     if (!guideTexts[currentStep]) return;
@@ -196,7 +282,7 @@ export default function App() {
     return () => {
       stopGuideAudio(() => setIsSpeaking(false));
     };
-  }, [currentStep, isAutoTtsEnabled]);
+  }, [currentStep, isAutoTtsEnabled, scenarioCopy]);
 
   useEffect(() => {
     const stopAudioPlayback = () => {
@@ -229,14 +315,38 @@ export default function App() {
     [],
   );
 
-  const handleReplayTts = useCallback(() => {
-    if (!guideTexts[currentStep]) return;
-    playStepGuideAudio(currentStep, {
-      onPlay: () => setIsSpeaking(true),
-      onEnd: () => setIsSpeaking(false),
-      onError: () => setIsSpeaking(false),
-    });
-  }, [currentStep]);
+  const handleReplayTts = useCallback(
+    (overrideText) => {
+      if (currentStep === '5') {
+        const text =
+          typeof overrideText === 'string' && overrideText.trim()
+            ? overrideText
+            : dynamicTtsTextRef.current || scenarioCopy.step1.ttsText;
+        playDynamicTts(text, true);
+        return;
+      }
+
+      const dynamicTtsByStep = {
+        '5-B': scenarioCopy.blockUnconfirmed.ttsText,
+        '5-C': scenarioCopy.blockCoercion.ttsText,
+        '6': scenarioCopy.step4.ttsText,
+        '8': scenarioCopy.complete.ttsText,
+      };
+
+      if (dynamicTtsByStep[currentStep]) {
+        playDynamicTts(dynamicTtsByStep[currentStep], true);
+        return;
+      }
+
+      if (!guideTexts[currentStep]) return;
+      playStepGuideAudio(currentStep, {
+        onPlay: () => setIsSpeaking(true),
+        onEnd: () => setIsSpeaking(false),
+        onError: () => setIsSpeaking(false),
+      });
+    },
+    [currentStep, playDynamicTts, scenarioCopy],
+  );
 
   const handleToggleTts = useCallback(() => {
     setIsAutoTtsEnabled((prev) => {
@@ -323,10 +433,44 @@ export default function App() {
     [goToStep],
   );
 
+  const handleJumpToStep = useCallback(
+    (stepKey) => {
+      if (stepKey === '5-C') {
+        setFailureInfo({
+          success: false,
+          verified: false,
+          intentConfirmed: false,
+          blockType: 'coercion',
+          errorCode: 'COERCION_DETECTED',
+          judgmentLabel: 'LLM 판정: BLOCK (강압 · 재촉 감지)',
+          message: '신청 과정에서 강압적 유도 및 재촉 정황이 감지되었습니다.',
+          caregiverUtterance: scenarioCopy.step2.scripts.coercion.caregiver,
+          transcript: scenarioCopy.step2.scripts.coercion.senior,
+          checkedAt: defaultDemoTimestamp,
+        });
+      } else if (stepKey === '5-B') {
+        setFailureInfo({
+          success: false,
+          verified: false,
+          intentConfirmed: false,
+          blockType: 'unconfirmed',
+          errorCode: 'INTENT_NOT_CONFIRMED',
+          judgmentLabel: 'LLM 판정: BLOCK (자발적 신청 의사 확인 불가)',
+          message: '어르신의 자발적 신청 의사가 확인되지 않았습니다.',
+          transcript: scenarioCopy.step2.scripts.unconfirmed.senior,
+          checkedAt: defaultDemoTimestamp,
+        });
+      }
+      goToStep(stepKey);
+    },
+    [goToStep, scenarioCopy],
+  );
+
   const handleVerifyFail = useCallback(
     (info) => {
-      setFailureInfo(info || null);
-      goToStep('5-B');
+      const blockType = info?.blockType === 'coercion' ? 'coercion' : 'unconfirmed';
+      setFailureInfo({ ...(info || {}), blockType });
+      goToStep(blockType === 'coercion' ? '5-C' : '5-B');
     },
     [goToStep],
   );
@@ -461,13 +605,16 @@ export default function App() {
             onVerifySuccess={handleVerifySuccess}
             onVerifyFail={handleVerifyFail}
             onBack={() => handleBack('4')}
+            onSpeakDynamicTts={handleSpeakDynamicTts}
             {...sharedTtsProps}
           />
         );
       case '5-B':
+      case '5-C':
         return (
           <IntentFailedView
             senior={activeSenior}
+            benefit={activeBenefit}
             failureInfo={activeFailureInfo}
             onReturnToList={handleReturnToList}
             onBack={() => handleBack('5')}
@@ -526,7 +673,7 @@ export default function App() {
               <button
                 key={step.key}
                 type="button"
-                onClick={() => goToStep(step.key)}
+                onClick={() => handleJumpToStep(step.key)}
                 className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
                   currentStep === step.key
                     ? 'bg-[#3182F6] text-white'

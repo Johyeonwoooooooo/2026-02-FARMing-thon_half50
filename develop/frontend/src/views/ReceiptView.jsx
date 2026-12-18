@@ -1,12 +1,9 @@
 import DocumentPreview from './DocumentPreview.jsx';
 import { useState } from 'react';
-import { BellRing, CheckCircle2, ShieldCheck, FileText, Printer, Download, X } from 'lucide-react';
+import { BellRing, CheckCircle2, ShieldCheck, FileText } from 'lucide-react';
 import { PageContainer, TopHeader, InfoCard, BottomCTA } from '../components/ui/index.js';
-import {
-  createFallbackApplicationDocument,
-  downloadApplicationDocument,
-  printApplicationDocument,
-} from '../services/welfareApi.js';
+import { createFallbackApplicationDocument } from '../services/welfareApi.js';
+import { buildScenarioCopy } from '../utils/scenarioHelper.js';
 
 function formatKoreanDateTime(value) {
   const date = value ? new Date(value) : new Date();
@@ -34,6 +31,10 @@ export default function ReceiptView({
 
   const activeReceipt = receipt || {};
   const activeDoc = applicationDoc || createFallbackApplicationDocument({ senior, benefit });
+  const scenario = buildScenarioCopy({
+    seniorName: activeReceipt.seniorName || senior?.name,
+    benefit,
+  });
 
   const receiptRows = [
     {
@@ -89,8 +90,11 @@ export default function ReceiptView({
       <div className="anim-icon-pop mt-6 w-[76px] h-[76px] rounded-full bg-[#00C471]/15 text-[#00C471] flex items-center justify-center">
         <CheckCircle2 size={42} aria-hidden="true" />
       </div>
-      <h1 className="mt-5 text-[26px] font-bold leading-[1.35] text-[#191F28] tracking-tight">
-        모의 팩스 전송이 끝났어요
+      <p className="mt-4 inline-flex items-center rounded-full bg-[#00C471]/12 px-3.5 py-1.5 text-[14px] font-bold text-[#00C471]">
+        {scenario.complete.screenSub}
+      </p>
+      <h1 className="mt-3 text-[26px] font-bold leading-[1.35] text-[#191F28] tracking-tight">
+        {scenario.complete.screenPrompt}
       </h1>
       <InfoCard
         title="모의 팩스 전송 내역"
