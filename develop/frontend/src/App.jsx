@@ -1,417 +1,517 @@
-import { useEffect, useRef, useState } from 'react';
-import smartCareHomeImg from './assets/smartCareHome.png';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-function formatClockTime(date) {
-  const hours = String(date.getHours()).padStart(2, '0');
-  const minutes = String(date.getMinutes()).padStart(2, '0');
-  return `${hours}:${minutes}`;
-}
+import LegacyAppView from './views/LegacyAppView.jsx';
+import SeniorListView from './views/SeniorListView.jsx';
+import BenefitDetailView from './views/BenefitDetailView.jsx';
+import IdScanView from './views/IdScanView.jsx';
+import CameraGuideView from './views/CameraGuideView.jsx';
+import FaceVoiceVerifyView from './views/FaceVoiceVerifyView.jsx';
+import IntentFailedView from './views/IntentFailedView.jsx';
+import SignatureView from './views/SignatureView.jsx';
+import ReceiptView from './views/ReceiptView.jsx';
 
-function IconAssistant() {
+import { mockSeniors } from './data/mockWelfareData.js';
+import { isTtsSupported, speakGuideText, stopSpeaking } from './utils/ttsHelper.js';
+
+const demoSteps = [
+  { key: '0', label: '0 기존앱' },
+  { key: '1', label: '1 목록' },
+  { key: '2', label: '2 혜택' },
+  { key: '3', label: '3 신분증' },
+  { key: '4', label: '4 가이드' },
+  { key: '5', label: '5 안면·음성' },
+  { key: '5-B', label: '5-B 중단' },
+  { key: '6', label: '6 서명' },
+  { key: '7', label: '7 완료' },
+];
+
+const deviceOuterWidth = 421;
+const deviceOuterHeight = 880;
+const jumpBarReservedHeight = 56;
+const defaultDemoTimestamp = '2026-02-18T10:30:00+09:00';
+
+export default function App() {
+  const [currentStep, setCurrentStep] = useState('0');
+  const [selectedSenior, setSelectedSenior] = useState(null);
+  const [selectedBenefit, setSelectedBenefit] = useState(null);
+  const [ocrData, setOcrData] = useState(null);
+  const [receipt, setReceipt] = useState(null);
+  const [failureInfo, setFailureInfo] = useState(null);
+  const [isAutoTtsEnabled, setIsAutoTtsEnabled] = useState(true);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [isJumpBarOpen, setIsJumpBarOpen] = useState(true);
+  const [clock, setClock] = useState('');
+  const [scale, setScale] = useState(1);
+
+  const screenScrollRef = useRef(null);
+  const firstSpeechRef = useRef(true);
+
+  const activeSenior = selectedSenior || mockSeniors[0];
+  const activeBenefit = selectedBenefit || activeSenior.recommendedBenefits[0];
+
+  const activeOcrData = useMemo(
+    () =>
+      ocrData || {
+        seniorId: activeSenior.id,
+        name: activeSenior.name,
+        maskedRrn: activeSenior.maskedRrn,
+        address: activeSenior.address,
+        documentType: '주민등록증',
+        confidence: 0.98,
+      },
+    [ocrData, activeSenior],
+  );
+
+  const activeReceipt = useMemo(
+    () =>
+      receipt || {
+        success: true,
+        receiptId: `FAX-DEMO-2026-${activeSenior.id}`,
+        faxStatus: 'SENT',
+        sentAt: defaultDemoTimestamp,
+        destinationAgency: activeBenefit.agencyName || activeSenior.communityCenter,
+        faxNumber: '02-3153-6800',
+        hasSignature: true,
+        guardianNotified: true,
+        guardianName: activeSenior.guardianName,
+        guardianPhone: activeSenior.guardianPhone,
+        seniorName: activeSenior.name,
+        benefitTitle: activeBenefit.title,
+      },
+    [receipt, activeSenior, activeBenefit],
+  );
+
+  const activeFailureInfo = useMemo(
+    () =>
+      failureInfo || {
+        success: false,
+        verified: false,
+        intentConfirmed: false,
+        errorCode: 'INTENT_NOT_CONFIRMED',
+        message: '어르신의 신청 의사가 명확히 확인되지 않았습니다.',
+        checkedAt: defaultDemoTimestamp,
+      },
+    [failureInfo],
+  );
+
+  /* ---------- live HH:MM clock ---------- */
+  useEffect(() => {
+    const tick = () => {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      setClock(`${hh}:${mm}`);
+    };
+    tick();
+    const timer = setInterval(tick, 1000 * 15);
+    return () => clearInterval(timer);
+  }, []);
+
+  /* ---------- ResizeObserver based 393x852 scaling ---------- */
+  useEffect(() => {
+    const computeScale = () => {
+      const reserved = isJumpBarOpen ? jumpBarReservedHeight : 0;
+      const availableWidth = window.innerWidth - 24;
+      const availableHeight = window.innerHeight - reserved - 24;
+      const next = Math.max(
+        0.2,
+        Math.min(1, availableWidth / deviceOuterWidth, availableHeight / deviceOuterHeight),
+      );
+      setScale(next);
+    };
+
+    computeScale();
+
+    const observer = new ResizeObserver(computeScale);
+    observer.observe(document.documentElement);
+    if (document.body) observer.observe(document.body);
+
+    window.addEventListener('resize', computeScale);
+    window.addEventListener('orientationchange', computeScale);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', computeScale);
+      window.removeEventListener('orientationchange', computeScale);
+    };
+  }, [isJumpBarOpen]);
+
+  /* ---------- caregiver guide texts (60+ caregiver target) ---------- */
+  const guideTexts = useMemo(
+    () => ({
+      '0': '복지 신청 도우미 버튼을 눌러 어르신 맞춤 복지 신청을 시작해 주세요.',
+      '1': '오늘 복지 신청을 도와드릴 어르신을 선택해 주세요.',
+      '2': `${activeSenior.name} 어르신께 ${activeBenefit.title} 혜택을 신청하실지 먼저 여쭤봐 주세요.`,
+      '3': `${activeSenior.name} 어르신의 신분증을 네모 칸에 맞춰주세요. 빛이 반사되지 않게 들어주세요.`,
+      '4': '휴대폰을 누운 어르신 눈앞 약 30센티미터 높이에 들어주세요.',
+      '5': `${activeSenior.name} 어르신 얼굴을 화면에 맞추고, 어르신께서 직접 신청 의사를 말씀하실 수 있게 도와주세요.`,
+      '5-B': `본인 신청 의사가 확인되지 않아 신청을 중단했어요. 보호자 ${activeSenior.guardianName} 님께 신청 시도 및 중단 알림을 보냈습니다.`,
+      '6': '어르신 손가락으로 아래 네모 칸에 서명하실 수 있게 휴대폰을 대주세요.',
+      '7': `${activeSenior.name} 어르신의 ${activeBenefit.title} 팩스 신청이 완료되었어요. 보호자 ${activeSenior.guardianName} 님께 완료 알림을 보냈습니다.`,
+    }),
+    [activeSenior.name, activeSenior.guardianName, activeBenefit.title],
+  );
+
+  /* ---------- auto TTS on step change ---------- */
+  useEffect(() => {
+    if (firstSpeechRef.current) {
+      firstSpeechRef.current = false;
+      if (currentStep === '0') return;
+    }
+    if (!isAutoTtsEnabled || !isTtsSupported()) return;
+    if (currentStep === '0') return;
+
+    const text = guideTexts[currentStep];
+    if (!text) return;
+
+    speakGuideText(text, {
+      onStart: () => setIsSpeaking(true),
+      onEnd: () => setIsSpeaking(false),
+      onError: () => setIsSpeaking(false),
+    });
+  }, [currentStep, isAutoTtsEnabled, guideTexts]);
+
+  /* ---------- stop speech on unmount ---------- */
+  useEffect(
+    () => () => {
+      stopSpeaking();
+    },
+    [],
+  );
+
+  const handleReplayTts = useCallback(() => {
+    if (!isTtsSupported()) return;
+    stopSpeaking();
+    const text = guideTexts[currentStep];
+    if (!text) return;
+    speakGuideText(text, {
+      onStart: () => setIsSpeaking(true),
+      onEnd: () => setIsSpeaking(false),
+      onError: () => setIsSpeaking(false),
+    });
+  }, [currentStep, guideTexts]);
+
+  const handleToggleTts = useCallback(() => {
+    setIsAutoTtsEnabled((prev) => {
+      if (prev) {
+        stopSpeaking();
+        setIsSpeaking(false);
+      }
+      return !prev;
+    });
+  }, []);
+
+  /* ---------- navigation handlers ---------- */
+  const goToStep = useCallback((step) => {
+    stopSpeaking();
+    setIsSpeaking(false);
+    setCurrentStep(step);
+    if (screenScrollRef.current) screenScrollRef.current.scrollTop = 0;
+  }, []);
+
+  const handleStartAssistant = useCallback(() => goToStep('1'), [goToStep]);
+
+  const handleSelectSenior = useCallback(
+    (senior) => {
+      setSelectedSenior(senior);
+      setSelectedBenefit(null);
+      setOcrData(null);
+      setReceipt(null);
+      setFailureInfo(null);
+      goToStep('2');
+    },
+    [goToStep],
+  );
+
+  const handleSelectBenefit = useCallback((benefit) => {
+    setSelectedBenefit(benefit);
+  }, []);
+
+  const handleStartApplication = useCallback(
+    (benefit) => {
+      if (benefit) setSelectedBenefit(benefit);
+      goToStep('3');
+    },
+    [goToStep],
+  );
+  const handleScanConfirmed = useCallback(
+    (data) => {
+      if (data) setOcrData(data);
+      goToStep('4');
+    },
+    [goToStep],
+  );
+  const handleCameraReady = useCallback(() => goToStep('5'), [goToStep]);
+  const handleVerifySuccess = useCallback(() => goToStep('6'), [goToStep]);
+  const handleVerifyFail = useCallback(
+    (info) => {
+      setFailureInfo(info || null);
+      goToStep('5-B');
+    },
+    [goToStep],
+  );
+  const handleFaxSent = useCallback(
+    (sentReceipt) => {
+      if (sentReceipt) setReceipt(sentReceipt);
+      goToStep('7');
+    },
+    [goToStep],
+  );
+  const handleReturnToList = useCallback(() => goToStep('1'), [goToStep]);
+
+  const handleBack = useCallback(
+    (target) => {
+      if (typeof target === 'string') goToStep(target);
+    },
+    [goToStep],
+  );
+
+  const sharedTtsProps = {
+    onReplayTts: handleReplayTts,
+    isSpeaking,
+  };
+
+  const renderStep = () => {
+    switch (currentStep) {
+      case '0':
+        return <LegacyAppView onStartAssistant={handleStartAssistant} />;
+      case '1':
+        return (
+          <SeniorListView
+            onSelectSenior={handleSelectSenior}
+            onBack={() => handleBack('0')}
+            {...sharedTtsProps}
+          />
+        );
+      case '2':
+        return (
+          <BenefitDetailView
+            senior={activeSenior}
+            selectedBenefit={activeBenefit}
+            onSelectBenefit={handleSelectBenefit}
+            onStartApplication={handleStartApplication}
+            onBack={() => handleBack('1')}
+            {...sharedTtsProps}
+          />
+        );
+      case '3':
+        return (
+          <IdScanView
+            senior={activeSenior}
+            onScanConfirmed={handleScanConfirmed}
+            onBack={() => handleBack('2')}
+            {...sharedTtsProps}
+          />
+        );
+      case '4':
+        return (
+          <CameraGuideView
+            senior={activeSenior}
+            onReady={handleCameraReady}
+            onBack={() => handleBack('3')}
+            {...sharedTtsProps}
+          />
+        );
+      case '5':
+        return (
+          <FaceVoiceVerifyView
+            senior={activeSenior}
+            benefit={activeBenefit}
+            onVerifySuccess={handleVerifySuccess}
+            onVerifyFail={handleVerifyFail}
+            onBack={() => handleBack('4')}
+            {...sharedTtsProps}
+          />
+        );
+      case '5-B':
+        return (
+          <IntentFailedView
+            senior={activeSenior}
+            failureInfo={activeFailureInfo}
+            onReturnToList={handleReturnToList}
+            onBack={() => handleBack('5')}
+            {...sharedTtsProps}
+          />
+        );
+      case '6':
+        return (
+          <SignatureView
+            senior={activeSenior}
+            benefit={activeBenefit}
+            ocrData={activeOcrData}
+            onFaxSent={handleFaxSent}
+            onBack={() => handleBack('5')}
+            {...sharedTtsProps}
+          />
+        );
+      case '7':
+        return (
+          <ReceiptView
+            senior={activeSenior}
+            benefit={activeBenefit}
+            receipt={activeReceipt}
+            onReturnToList={handleReturnToList}
+            {...sharedTtsProps}
+          />
+        );
+      default:
+        return <LegacyAppView onStartAssistant={handleStartAssistant} />;
+    }
+  };
+
   return (
-    <svg
-      className="assistant-fab-icon"
-      viewBox="0 0 24 24"
-      width="22"
-      height="22"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <path
-        d="M12 3.2v2.1M6.8 5.3h10.4a3.1 3.1 0 0 1 3.1 3.1v6.4a3.1 3.1 0 0 1-3.1 3.1H6.8a3.1 3.1 0 0 1-3.1-3.1V8.4a3.1 3.1 0 0 1 3.1-3.1Z"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.7"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle cx="9.4" cy="11.1" r="1.25" fill="currentColor" />
-      <circle cx="14.6" cy="11.1" r="1.25" fill="currentColor" />
-      <path
-        d="M9.7 14.3h4.6"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.7"
-        strokeLinecap="round"
-      />
-    </svg>
+    <>
+      {/* ---------- dev / demo jump bar (outside iPhone frame) ---------- */}
+      {isJumpBarOpen ? (
+        <div className="fixed top-2 left-1/2 z-50 -translate-x-1/2 max-w-[96vw]">
+          <div className="flex flex-wrap items-center justify-center gap-1 rounded-full border border-slate-300 bg-white/95 px-2.5 py-1 shadow-sm backdrop-blur">
+            {demoSteps.map((step) => (
+              <button
+                key={step.key}
+                type="button"
+                onClick={() => goToStep(step.key)}
+                className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                  currentStep === step.key
+                    ? 'bg-[#3182F6] text-white'
+                    : 'bg-[#F2F4F6] text-[#4E5968] hover:bg-[#E8F3FF]'
+                }`}
+              >
+                {step.label}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={handleToggleTts}
+              className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                isAutoTtsEnabled
+                  ? 'bg-[#00C471] text-white'
+                  : 'bg-[#F04452]/15 text-[#F04452]'
+              }`}
+            >
+              {isAutoTtsEnabled ? 'TTS ON' : 'TTS OFF'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsJumpBarOpen(false)}
+              className="rounded-full bg-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-300"
+            >
+              접기
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setIsJumpBarOpen(true)}
+          className="fixed top-2 right-3 z-50 rounded-full border border-slate-300 bg-white/95 px-3 py-1.5 text-[11px] font-semibold text-[#4E5968] shadow-sm backdrop-blur hover:bg-slate-100"
+        >
+          시연 바 열기
+        </button>
+      )}
+
+      {/* ---------- iPhone 393x852 frame ---------- */}
+      <div
+        className="phone-stage"
+        style={{ paddingTop: isJumpBarOpen ? `${jumpBarReservedHeight}px` : '0px' }}
+      >
+        <div
+          className="phone-scale-box"
+          style={{ transform: `scale(${scale})`, transformOrigin: 'center center' }}
+        >
+          <div className="iphone-device">
+            <div className="hardware-button hardware-button-action" aria-hidden="true" />
+            <div className="hardware-button hardware-button-volume-up" aria-hidden="true" />
+            <div className="hardware-button hardware-button-volume-down" aria-hidden="true" />
+            <div className="hardware-button hardware-button-power" aria-hidden="true" />
+
+            <div className="iphone-screen">
+              <div className="ios-status-bar">
+                <span className="ios-status-time">{clock}</span>
+                <div className="dynamic-island">
+                  <span className="dynamic-island-lens" />
+                </div>
+                <div className="ios-status-icons">
+                  <IconCellular />
+                  <IconWifi />
+                  <IconBattery />
+                </div>
+              </div>
+
+              <main
+                ref={screenScrollRef}
+                className={
+                  currentStep === '0'
+                    ? 'h-full w-full overflow-hidden bg-white'
+                    : 'h-full w-full overflow-y-auto overflow-x-hidden bg-white'
+                }
+              >
+                {renderStep()}
+              </main>
+
+              <div className="ios-home-indicator" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </>
   );
 }
 
+/* ---------- status bar icons ---------- */
 function IconCellular() {
   return (
-    <svg viewBox="0 0 18 12" width="18" height="12" aria-hidden="true" focusable="false">
+    <svg width="18" height="12" viewBox="0 0 18 12" aria-hidden="true">
       <rect x="0" y="8" width="3" height="4" rx="1" fill="currentColor" />
-      <rect x="5" y="5.6" width="3" height="6.4" rx="1" fill="currentColor" />
-      <rect x="10" y="3.1" width="3" height="8.9" rx="1" fill="currentColor" />
-      <rect x="15" y="0.6" width="3" height="11.4" rx="1" fill="currentColor" />
+      <rect x="5" y="6" width="3" height="6" rx="1" fill="currentColor" />
+      <rect x="10" y="3" width="3" height="9" rx="1" fill="currentColor" />
+      <rect x="15" y="0" width="3" height="12" rx="1" fill="currentColor" />
     </svg>
   );
 }
 
 function IconWifi() {
   return (
-    <svg
-      viewBox="0 0 18 14"
-      width="17"
-      height="13"
-      aria-hidden="true"
-      focusable="false"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-    >
-      <path d="M1.5 5.5Q9 -0.5 16.5 5.5" />
-      <path d="M4.4 8.6Q9 4.6 13.6 8.6" />
-      <circle cx="9" cy="11.7" r="1.15" fill="currentColor" stroke="none" />
+    <svg width="17" height="12" viewBox="0 0 17 12" aria-hidden="true">
+      <path
+        d="M8.5 10.6a1.4 1.4 0 1 0 0-2.8 1.4 1.4 0 0 0 0 2.8Z"
+        fill="currentColor"
+      />
+      <path
+        d="M4.3 6.2a6.2 6.2 0 0 1 8.4 0"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        fill="none"
+        strokeLinecap="round"
+      />
+      <path
+        d="M1.4 3.3a10.4 10.4 0 0 1 14.2 0"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        fill="none"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }
 
 function IconBattery() {
   return (
-    <svg viewBox="0 0 27 13" width="26" height="13" aria-hidden="true" focusable="false">
+    <svg width="26" height="13" viewBox="0 0 26 13" aria-hidden="true">
       <rect
         x="0.6"
         y="0.6"
-        width="23"
+        width="22"
         height="11.8"
-        rx="3.7"
-        fill="none"
+        rx="3"
         stroke="currentColor"
-        strokeOpacity="0.4"
-        strokeWidth="1.1"
+        strokeOpacity="0.45"
+        fill="none"
       />
-      <rect x="2.3" y="2.3" width="18.5" height="8.4" rx="2.4" fill="currentColor" />
-      <path d="M25.3 4.5v4a2.3 2.3 0 0 0 0-4Z" fill="currentColor" fillOpacity="0.45" />
+      <rect x="2.2" y="2.2" width="18" height="8.6" rx="2" fill="currentColor" />
+      <path
+        d="M24.4 4.4v4.2a2.2 2.2 0 0 0 0-4.2Z"
+        fill="currentColor"
+        fillOpacity="0.5"
+      />
     </svg>
-  );
-}
-
-function IconVideoConsult() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width="26"
-      height="26"
-      aria-hidden="true"
-      focusable="false"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <rect x="2.6" y="6" width="12.4" height="12" rx="3.2" />
-      <path d="M15 11.2 21 8v8l-6-3.2v-1.6Z" />
-    </svg>
-  );
-}
-
-function IconEligibilityCheck() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width="26"
-      height="26"
-      aria-hidden="true"
-      focusable="false"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <rect x="2.6" y="4.6" width="18.8" height="14.8" rx="3.6" />
-      <path d="m8.1 12.1 2.6 2.6 5.2-5.3" />
-    </svg>
-  );
-}
-
-function IconDocumentFax() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width="26"
-      height="26"
-      aria-hidden="true"
-      focusable="false"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M6.6 2.9h7.4L19.4 8.3v12.6a1.6 1.6 0 0 1-1.6 1.6H6.6a1.6 1.6 0 0 1-1.6-1.6V4.5a1.6 1.6 0 0 1 1.6-1.6Z" />
-      <path d="M13.7 3.1v5.1h5.3" />
-      <path d="M8.6 13.1h6.8M8.6 16.7h4.9" />
-    </svg>
-  );
-}
-
-const serviceModules = [
-  {
-    id: 'videoConsult',
-    title: '영상·음성 AI 상담',
-    description: '화상대화형 인터페이스 연동 예정',
-    iconComponent: IconVideoConsult,
-  },
-  {
-    id: 'eligibilityCheck',
-    title: '맞춤 복지·자격 진단',
-    description: '경량 온톨로지 1·2차 추론 연동 예정',
-    iconComponent: IconEligibilityCheck,
-  },
-  {
-    id: 'documentFax',
-    title: '서류 자동 생성 및 팩스 제출',
-    description: '3종 법정 서식 PDF·전자팩스 연동 예정',
-    iconComponent: IconDocumentFax,
-  },
-];
-
-export default function App() {
-  const phoneStageRef = useRef(null);
-  const phoneScaleBoxRef = useRef(null);
-  const assistantFabRef = useRef(null);
-  const backButtonRef = useRef(null);
-  const shouldRestoreFocusRef = useRef(false);
-
-  const [scaleFactor, setScaleFactor] = useState(1);
-  const [clockText, setClockText] = useState(() => formatClockTime(new Date()));
-  const [isServiceOpen, setIsServiceOpen] = useState(false);
-  const [selectedModuleId, setSelectedModuleId] = useState(null);
-
-  useEffect(() => {
-    const stageElement = phoneStageRef.current;
-    if (!stageElement) {
-      return undefined;
-    }
-
-    const updateScaleFactor = () => {
-      const stageRect = stageElement.getBoundingClientRect();
-      const availableWidth = stageRect.width;
-      const availableHeight = stageRect.height;
-      const nextScaleFactor = Math.max(
-        0.2,
-        Math.min((availableWidth - 24) / 421, (availableHeight - 24) / 880, 1)
-      );
-      setScaleFactor(nextScaleFactor);
-    };
-
-    updateScaleFactor();
-
-    const resizeObserver = new ResizeObserver(updateScaleFactor);
-    resizeObserver.observe(stageElement);
-    window.addEventListener('resize', updateScaleFactor);
-    window.addEventListener('orientationchange', updateScaleFactor);
-
-    return () => {
-      resizeObserver.disconnect();
-      window.removeEventListener('resize', updateScaleFactor);
-      window.removeEventListener('orientationchange', updateScaleFactor);
-    };
-  }, []);
-
-  useEffect(() => {
-    const clockTimerId = window.setInterval(() => {
-      setClockText(formatClockTime(new Date()));
-    }, 1000);
-
-    return () => {
-      window.clearInterval(clockTimerId);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!isServiceOpen) {
-      return undefined;
-    }
-
-    const handleEscapeKey = (event) => {
-      if (event.key === 'Escape' || event.key === 'Esc') {
-        shouldRestoreFocusRef.current = true;
-        setIsServiceOpen(false);
-      }
-    };
-
-    window.addEventListener('keydown', handleEscapeKey);
-    return () => {
-      window.removeEventListener('keydown', handleEscapeKey);
-    };
-  }, [isServiceOpen]);
-
-  useEffect(() => {
-    if (isServiceOpen) {
-      const openFocusTimer = window.setTimeout(() => {
-        if (backButtonRef.current) {
-          backButtonRef.current.focus();
-        }
-      }, 320);
-
-      return () => {
-        window.clearTimeout(openFocusTimer);
-      };
-    }
-
-    if (shouldRestoreFocusRef.current) {
-      shouldRestoreFocusRef.current = false;
-      const closeFocusTimer = window.setTimeout(() => {
-        if (assistantFabRef.current) {
-          assistantFabRef.current.focus();
-        }
-      }, 340);
-
-      return () => {
-        window.clearTimeout(closeFocusTimer);
-      };
-    }
-
-    return undefined;
-  }, [isServiceOpen]);
-
-  const handleOpenService = () => {
-    if (assistantFabRef.current) {
-      assistantFabRef.current.blur();
-    }
-    setSelectedModuleId(null);
-    setIsServiceOpen(true);
-  };
-
-  const handleCloseService = () => {
-    shouldRestoreFocusRef.current = true;
-    setIsServiceOpen(false);
-  };
-
-  const handleModuleSelect = (moduleId) => {
-    setSelectedModuleId((currentModuleId) =>
-      currentModuleId === moduleId ? null : moduleId
-    );
-  };
-
-  const selectedModule =
-    serviceModules.find((serviceModule) => serviceModule.id === selectedModuleId) || null;
-
-  return (
-    <div className="phone-stage" ref={phoneStageRef}>
-      <div
-        className="phone-scale-box"
-        ref={phoneScaleBoxRef}
-        style={{
-          transform: `scale(${scaleFactor})`,
-          transformOrigin: 'center center',
-        }}
-      >
-        <div className="iphone-device">
-          <div className="hardware-button hardware-button-action" aria-hidden="true" />
-          <div className="hardware-button hardware-button-volume-up" aria-hidden="true" />
-          <div className="hardware-button hardware-button-volume-down" aria-hidden="true" />
-          <div className="hardware-button hardware-button-power" aria-hidden="true" />
-
-          <div className="iphone-screen">
-            <section
-              className="home-screen"
-              aria-hidden={isServiceOpen ? 'true' : undefined}
-            >
-              <img
-                className="home-screen-image"
-                src={smartCareHomeImg}
-                alt="스마트 장기요양 앱 메인 화면"
-                draggable={false}
-              />
-            </section>
-
-            <button
-              type="button"
-              className="assistant-fab"
-              ref={assistantFabRef}
-              onClick={handleOpenService}
-              aria-label="AI 돌봄 비서 열기"
-              aria-hidden={isServiceOpen ? 'true' : undefined}
-              tabIndex={isServiceOpen ? -1 : 0}
-            >
-              <IconAssistant />
-              <span className="assistant-fab-label">AI 돌봄 비서</span>
-            </button>
-
-            <section
-              className={`service-screen${isServiceOpen ? ' is-open' : ''}`}
-              aria-hidden={isServiceOpen ? undefined : 'true'}
-              aria-label="AI 장기요양 행정 비서"
-            >
-              <header className="service-header">
-                <button
-                  type="button"
-                  className="service-back-button"
-                  ref={backButtonRef}
-                  onClick={handleCloseService}
-                  aria-label="스마트 장기요양 앱 홈으로 돌아가기"
-                  tabIndex={isServiceOpen ? 0 : -1}
-                >
-                  ←
-                </button>
-                <h2 className="service-title">AI 장기요양 행정 비서</h2>
-              </header>
-
-              <div className="service-body">
-                <p className="service-intro">원하시는 서비스를 선택해 주세요.</p>
-
-                <div className="service-module-list">
-                  {serviceModules.map((serviceModule) => {
-                    const isSelected = selectedModuleId === serviceModule.id;
-                    const ModuleIcon = serviceModule.iconComponent;
-
-                    return (
-                      <button
-                        key={serviceModule.id}
-                        type="button"
-                        className={`service-module-card${isSelected ? ' is-selected' : ''}`}
-                        aria-pressed={isSelected}
-                        tabIndex={isServiceOpen ? 0 : -1}
-                        onClick={() => handleModuleSelect(serviceModule.id)}
-                      >
-                        <span className="service-module-icon" aria-hidden="true">
-                          <ModuleIcon />
-                        </span>
-                        <span className="service-module-text">
-                          <span className="service-module-title">{serviceModule.title}</span>
-                          <span className="service-module-description">
-                            {serviceModule.description}
-                          </span>
-                        </span>
-                        <span className="service-module-chevron" aria-hidden="true">
-                          ›
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {selectedModule && (
-                  <div className="service-notice-box" role="status" aria-live="polite">
-                    <strong>{selectedModule.title}</strong> 모듈은 다음 단계에서 연동될 예정입니다.
-                  </div>
-                )}
-              </div>
-            </section>
-
-            <div className="ios-status-bar" aria-hidden="true">
-              <span className="ios-status-time">{clockText}</span>
-              <div className="dynamic-island">
-                <span className="dynamic-island-lens" />
-              </div>
-              <div className="ios-status-icons">
-                <IconCellular />
-                <IconWifi />
-                <IconBattery />
-              </div>
-            </div>
-
-            <div className="ios-home-indicator" aria-hidden="true" />
-          </div>
-        </div>
-      </div>
-    </div>
   );
 }
