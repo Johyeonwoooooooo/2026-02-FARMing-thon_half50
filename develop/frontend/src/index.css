@@ -584,6 +584,42 @@
 }
 
 /* ==========================================================================
+   Welfare Assistant Prototype Animations (Stage 4 & Stage 5)
+   ========================================================================== */
+@keyframes cameraGuidePhoneFloat {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(8px);
+  }
+}
+
+.camera-guide-phone-float {
+  animation: cameraGuidePhoneFloat 2.2s ease-in-out infinite;
+}
+
+@keyframes voiceWavePulse {
+  0%,
+  100% {
+    transform: scaleY(0.45);
+  }
+  50% {
+    transform: scaleY(1.15);
+  }
+}
+
+.voice-wave-bar {
+  transform-origin: bottom center;
+  transition: opacity 0.2s ease;
+}
+
+.voice-wave-bar.is-listening {
+  animation: voiceWavePulse 0.85s ease-in-out infinite;
+}
+
+/* ==========================================================================
    Reduced motion
    ========================================================================== */
 @media (prefers-reduced-motion: reduce) {
