@@ -19,3 +19,7 @@ cd 2026-02-FARMing-thon_half50
 git switch main
 git pull --ff-only
 ```
+
+## 음성 출처
+
+이 콘텐츠의 목소리는 타입캐스트로 만들었어요. 고품질의 더 다양한 목소리를 타입캐스트(https://typecast.ai/kr)에서 만나보세요.
