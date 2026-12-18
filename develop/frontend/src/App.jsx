@@ -16,7 +16,7 @@ import {
   createFallbackApplicationDocument,
   sendFaxAndNotifyGuardian,
 } from './services/welfareApi.js';
-import { isTtsSupported, speakGuideText, stopSpeaking } from './utils/ttsHelper.js';
+import { guideTexts, playStepGuideAudio, stopGuideAudio } from './utils/guideAudio.js';
 
 const demoSteps = [
   { key: '0', label: '0 기존앱' },
@@ -175,46 +175,49 @@ export default function App() {
     };
   }, [isJumpBarOpen]);
 
-  const guideTexts = useMemo(
-    () => ({
-      '0': '복지 신청 도우미 버튼을 눌러 어르신 맞춤 복지 신청을 시작해 주세요.',
-      '1': '오늘 복지 신청을 도와드릴 어르신을 선택해 주세요.',
-      '2': `${activeSenior.name} 어르신께 ${activeBenefit.title} 혜택을 신청하실지 먼저 여쭤봐 주세요.`,
-      '3': `${activeSenior.name} 어르신의 신분증을 네모 칸에 맞춰주세요. 빛이 반사되지 않게 들어주세요.`,
-      '4': '휴대폰을 누운 어르신 눈앞 약 30센티미터 높이에 들어주세요.',
-      '5': `${activeSenior.name} 어르신 얼굴을 화면에 맞추고, 어르신께서 직접 신청 의사를 말씀하실 수 있게 도와주세요.`,
-      '5-B': `본인 신청 의사가 확인되지 않아 신청을 중단했어요. 보호자 ${activeSenior.guardianName} 님께 신청 시도 및 중단 알림을 보내는 시연입니다.`,
-      '6': '서명 전 내용을 확인한 후 서명하실 수 있게 도와주세요.',
-      '7': '서류가 완성되었어요. 내용을 확인한 뒤 아래 버튼을 눌러 모의 팩스 전송을 진행해 주세요.',
-      '8': `${activeSenior.name} 어르신의 ${activeBenefit.title} 모의 팩스 전송이 끝났어요. 보호자 ${activeSenior.guardianName} 님께 완료 알림을 보내는 시연입니다.`,
-    }),
-    [activeSenior.name, activeSenior.guardianName, activeBenefit.title],
-  );
-
   useEffect(() => {
     if (firstSpeechRef.current) {
       firstSpeechRef.current = false;
       if (currentStep === '0') return;
     }
-    if (!isAutoTtsEnabled || !isTtsSupported()) return;
-    if (currentStep === '0') return;
+    if (!isAutoTtsEnabled || currentStep === '0') {
+      stopGuideAudio(() => setIsSpeaking(false));
+      return;
+    }
 
-    const text = guideTexts[currentStep];
-    if (!text) return;
+    if (!guideTexts[currentStep]) return;
 
-    speakGuideText(text, {
-      onStart: () => setIsSpeaking(true),
+    playStepGuideAudio(currentStep, {
+      onPlay: () => setIsSpeaking(true),
       onEnd: () => setIsSpeaking(false),
       onError: () => setIsSpeaking(false),
     });
-  }, [currentStep, isAutoTtsEnabled, guideTexts]);
 
-  useEffect(
-    () => () => {
-      stopSpeaking();
-    },
-    [],
-  );
+    return () => {
+      stopGuideAudio(() => setIsSpeaking(false));
+    };
+  }, [currentStep, isAutoTtsEnabled]);
+
+  useEffect(() => {
+    const stopAudioPlayback = () => {
+      stopGuideAudio(() => setIsSpeaking(false));
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        stopAudioPlayback();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('pagehide', stopAudioPlayback);
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('pagehide', stopAudioPlayback);
+      stopAudioPlayback();
+    };
+  }, []);
 
   useEffect(
     () => () => {
@@ -227,25 +230,26 @@ export default function App() {
   );
 
   const handleReplayTts = useCallback(() => {
-    if (!isTtsSupported()) return;
-    stopSpeaking();
-    const text = guideTexts[currentStep];
-    if (!text) return;
-    speakGuideText(text, {
-      onStart: () => setIsSpeaking(true),
+    if (!guideTexts[currentStep]) return;
+    playStepGuideAudio(currentStep, {
+      onPlay: () => setIsSpeaking(true),
       onEnd: () => setIsSpeaking(false),
       onError: () => setIsSpeaking(false),
     });
-  }, [currentStep, guideTexts]);
+  }, [currentStep]);
 
   const handleToggleTts = useCallback(() => {
     setIsAutoTtsEnabled((prev) => {
       if (prev) {
-        stopSpeaking();
-        setIsSpeaking(false);
+        stopGuideAudio(() => setIsSpeaking(false));
       }
       return !prev;
     });
+  }, []);
+
+  const handleCollapseJumpBar = useCallback(() => {
+    stopGuideAudio(() => setIsSpeaking(false));
+    setIsJumpBarOpen(false);
   }, []);
 
   const goToStep = useCallback((step) => {
@@ -256,8 +260,7 @@ export default function App() {
     }
     setFaxSubState('ready');
     setFaxProgress({ activeStepIndex: 0, completedSteps: 0, pageSent: 0 });
-    stopSpeaking();
-    setIsSpeaking(false);
+    stopGuideAudio(() => setIsSpeaking(false));
     setCurrentStep(step);
     if (screenScrollRef.current) screenScrollRef.current.scrollTop = 0;
   }, []);
@@ -546,7 +549,7 @@ export default function App() {
             </button>
             <button
               type="button"
-              onClick={() => setIsJumpBarOpen(false)}
+              onClick={handleCollapseJumpBar}
               className="rounded-full bg-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-300"
             >
               접기
