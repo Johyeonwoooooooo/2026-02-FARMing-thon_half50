@@ -135,20 +135,53 @@ def extractContentText(responseData):
     return str(contentValue)
 
 
-def callOpenRouter(baseUrl, apiKey, payload):
-    """Send a Chat Completions request to OpenRouter and return assistant text."""
-    endpointUrl = f"{baseUrl.rstrip('/')}/chat/completions"
-    encodedBody = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+def formatUsdAmount(amountValue):
+    """Format a numeric USD value cleanly, or return 'n/a' when absent."""
+    if isinstance(amountValue, bool) or not isinstance(amountValue, (int, float)):
+        return "n/a"
+    numericValue = float(amountValue)
+    if 0 < abs(numericValue) < 1e-6:
+        return f"${numericValue:.8f}"
+    return f"${numericValue:.6f}"
+
+
+def formatTokenCount(tokenValue):
+    """Format an integer token count, or return 'n/a' when absent."""
+    if isinstance(tokenValue, bool) or not isinstance(tokenValue, (int, float)):
+        return "n/a"
+    return str(int(tokenValue))
+
+
+def formatUsageLine(roleName, modelId, usageObj):
+    """Build a single-line stderr usage summary from Chat Completions usage data."""
+    usageDict = usageObj if isinstance(usageObj, dict) else {}
+    promptText = formatTokenCount(usageDict.get("prompt_tokens"))
+    completionText = formatTokenCount(usageDict.get("completion_tokens"))
+    totalText = formatTokenCount(usageDict.get("total_tokens"))
+    costText = formatUsdAmount(usageDict.get("cost"))
+    return (
+        f"[usage] role={roleName} model={modelId} "
+        f"prompt={promptText} completion={completionText} "
+        f"total={totalText} cost={costText}"
+    )
+
+
+def sendOpenRouterRequest(endpointUrl, apiKey, methodName, payload=None):
+    """Send an HTTP JSON request to OpenRouter and return parsed JSON."""
     requestHeaders = {
         "Authorization": f"Bearer {apiKey}",
-        "Content-Type": "application/json",
         "X-Title": "2026-02-FARMing-thon-half50",
     }
+    encodedBody = None
+    if payload is not None:
+        encodedBody = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        requestHeaders["Content-Type"] = "application/json"
+
     requestObj = urllib.request.Request(
         endpointUrl,
         data=encodedBody,
         headers=requestHeaders,
-        method="POST",
+        method=methodName,
     )
 
     try:
@@ -168,8 +201,54 @@ def callOpenRouter(baseUrl, apiKey, payload):
     except urllib.error.URLError as urlErr:
         raise RuntimeError(f"OpenRouter network error: {urlErr.reason}") from urlErr
 
-    responseData = json.loads(rawBody)
+    return json.loads(rawBody)
+
+
+def callOpenRouter(baseUrl, apiKey, payload, roleName="worker"):
+    """Send a Chat Completions request, log usage to stderr, and return text."""
+    endpointUrl = f"{baseUrl.rstrip('/')}/chat/completions"
+    responseData = sendOpenRouterRequest(
+        endpointUrl,
+        apiKey,
+        "POST",
+        payload=payload,
+    )
+    reportedModel = responseData.get("model") or payload.get("model", "")
+    usageLine = formatUsageLine(roleName, reportedModel, responseData.get("usage"))
+    print(usageLine, file=sys.stderr)
     return extractContentText(responseData)
+
+
+def fetchKeyUsage(baseUrl, apiKey):
+    """Fetch zero-token OpenRouter key usage and remaining budget metadata."""
+    endpointUrl = f"{baseUrl.rstrip('/')}/key"
+    responseData = sendOpenRouterRequest(endpointUrl, apiKey, "GET")
+    keyData = responseData.get("data", responseData)
+    if not isinstance(keyData, dict):
+        raise ValueError("OpenRouter key usage response had an unexpected format.")
+    return keyData
+
+
+def formatKeyUsageReport(keyData):
+    """Format OpenRouter /key metadata in USD without exposing secrets."""
+    keyNameValue = keyData.get("name")
+    keyNameText = (
+        str(keyNameValue).strip()
+        if isinstance(keyNameValue, str) and keyNameValue.strip()
+        else "n/a"
+    )
+    reportLines = [
+        "OpenRouter Key Usage (USD)",
+        f"name: {keyNameText}",
+        f"usage: {formatUsdAmount(keyData.get('usage'))}",
+        f"usage_daily: {formatUsdAmount(keyData.get('usage_daily'))}",
+        f"usage_weekly: {formatUsdAmount(keyData.get('usage_weekly'))}",
+        f"usage_monthly: {formatUsdAmount(keyData.get('usage_monthly'))}",
+        f"limit: {formatUsdAmount(keyData.get('limit'))}",
+        f"limit_remaining: {formatUsdAmount(keyData.get('limit_remaining'))}",
+        f"effective_budget: {formatUsdAmount(keyData.get('effective_budget'))}",
+    ]
+    return "\n".join(reportLines)
 
 
 def buildWorkerPromptWithPlan(originalPrompt, planText):
@@ -218,6 +297,7 @@ def runWorkerMode(runtimeConfig, userPrompt, systemPrompt, dryRun):
         runtimeConfig["baseUrl"],
         runtimeConfig["apiKey"],
         workerPayload,
+        roleName="worker",
     )
 
 
@@ -246,6 +326,7 @@ def runOrchestrateMode(runtimeConfig, userPrompt, systemPrompt, dryRun):
             runtimeConfig["baseUrl"],
             runtimeConfig["apiKey"],
             orchestratorPayload,
+            roleName="orchestrator",
         )
 
     workerPrompt = buildWorkerPromptWithPlan(userPrompt, planText)
@@ -288,6 +369,7 @@ def runOrchestrateMode(runtimeConfig, userPrompt, systemPrompt, dryRun):
         runtimeConfig["baseUrl"],
         runtimeConfig["apiKey"],
         workerPayload,
+        roleName="worker",
     )
 
 
@@ -350,6 +432,12 @@ def parseArgs(argv=None):
         action="store_true",
         help="Validate .env, model routing, payload, and local logger with 0 network calls.",
     )
+    argParser.add_argument(
+        "--check-usage",
+        dest="checkUsage",
+        action="store_true",
+        help="Fetch zero-token OpenRouter key usage and remaining limit (USD) via GET /key.",
+    )
     return argParser.parse_args(argv)
 
 
@@ -388,6 +476,33 @@ def main(argv=None):
     configureStdioEncoding()
     parsedArgs = parseArgs(argv)
 
+    repoRoot = getRepoRoot()
+    envFilePath = repoRoot / ".env"
+    loadEnvFile(envFilePath)
+
+    apiKey = os.environ.get("OPENROUTER_API_KEY", "").strip()
+    baseUrl = os.environ.get("OPENROUTER_BASE_URL", "").strip() or defaultBaseUrl
+
+    if parsedArgs.checkUsage:
+        if not apiKey:
+            print(
+                "Error: OPENROUTER_API_KEY is empty. "
+                "Set OPENROUTER_API_KEY in .env or process environment variables "
+                "before checking key usage.",
+                file=sys.stderr,
+            )
+            return 1
+        try:
+            keyData = fetchKeyUsage(baseUrl, apiKey)
+            usageReportText = formatKeyUsageReport(keyData)
+        except (RuntimeError, ValueError, OSError, json.JSONDecodeError) as usageErr:
+            print(f"Error: {usageErr}", file=sys.stderr)
+            return 1
+        if parsedArgs.out:
+            writeOutputFile(parsedArgs.out, usageReportText)
+        print(usageReportText)
+        return 0
+
     if parsedArgs.maxTokens <= 0:
         print("Error: --max-tokens must be a positive integer.", file=sys.stderr)
         return 2
@@ -398,11 +513,6 @@ def main(argv=None):
         print(f"Error: {inputErr}", file=sys.stderr)
         return 2
 
-    repoRoot = getRepoRoot()
-    envFilePath = repoRoot / ".env"
-    loadEnvFile(envFilePath)
-
-    apiKey = os.environ.get("OPENROUTER_API_KEY", "").strip()
     if not parsedArgs.dryRun and not apiKey:
         print(
             "Error: OPENROUTER_API_KEY is empty. "
@@ -412,7 +522,6 @@ def main(argv=None):
         )
         return 1
 
-    baseUrl = os.environ.get("OPENROUTER_BASE_URL", "").strip() or defaultBaseUrl
     envWorkerModel = (
         os.environ.get("OPENROUTER_WORKER_MODEL", "").strip() or defaultWorkerModel
     )

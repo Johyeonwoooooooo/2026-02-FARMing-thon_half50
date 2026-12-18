@@ -30,6 +30,7 @@
 - `--out <path>`: 최종 결과를 UTF-8 파일로 저장
 - `--log-path <path>`: 로컬 입력 프롬프트 로그 파일 경로 재정의
 - `--dry-run`: 네트워크 호출 0회로 `.env` 로드, 모델 라우팅, 페이로드 구성, 로컬 로거 동작 검증
+- `--check-usage`: 프롬프트 없이 단독 실행해 `GET <OPENROUTER_BASE_URL>/key`로 무과금 키 사용량(USD) 및 잔여 한도 조회
 
 ## 사용 예시
 
@@ -45,10 +46,21 @@ python develop/openrouter/openrouterRunner.py --dry-run --mode orchestrate --pro
 
 # 실제 호출(API 키 설정 후) 및 결과 저장
 python develop/openrouter/openrouterRunner.py --mode worker --prompt-file prompt.txt --out result.md
+
+# 무과금 키 사용량 및 잔여 한도 조회 (LLM 토큰 과금 0회)
+python develop/openrouter/openrouterRunner.py --check-usage
 ```
+
+## 사용량 출력 정책
+
+- 매 라이브 API 호출 직후 응답 JSON의 `usage` 객체를 읽어 `stderr`에 1줄 요약을 출력합니다(추가 토큰 사용 0).
+  예: `[usage] role=worker model=deepseek/deepseek-v4.1-flash prompt=12 completion=2 total=14 cost=$0.000012` (`cost` 미제공 시 `n/a`).
+- `stdout` 및 `--out` 출력 파일에는 응답 본문만 기록되어 사용량 로그로 오염되지 않습니다.
+- `--check-usage`는 `GET <OPENROUTER_BASE_URL>/key`를 호출해 `name`, `usage`, `usage_daily`, `usage_weekly`, `usage_monthly`, `limit`, `limit_remaining`, `effective_budget`(USD 기준)를 `stdout`에 출력하며 API 키 값은 출력하지 않습니다.
 
 ## 로컬 프롬프트 로깅 정책
 
 - 추가 LLM/API 호출 없이 순수 로컬 파일 추가(append, UTF-8)만 수행합니다.
-- 로그 파일(`.openrouter-logs/prompts.log` 또는 `--log-path`)에는 1줄 헤더(`[시각] model=<모델> role=<역할>`)와 전송하는 **입력 프롬프트**만 기록됩니다.
+- 기본 로그 파일 경로는 `.openrouter-logs/prompts.log`이며, `.env`의 `OPENROUTER_PROMPT_LOG_PATH` 또는 `--log-path` 옵션으로 변경할 수 있습니다.
+- 로그 파일에는 1줄 헤더(`[시각] model=<모델> role=<역할>`)와 전송하는 **입력 프롬프트**만 기록됩니다.
 - 응답 본문과 `OPENROUTER_API_KEY`는 절대 기록하거나 출력하지 않습니다.
