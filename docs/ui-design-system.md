@@ -43,3 +43,19 @@
 7. **CaregiverGuideBanner:** 요양보호사 행동 지침 배너. `bg-[#E8F3FF] border border-[#3182F6]/20 rounded-[16px] p-4 flex items-center gap-3 text-[#1B64DA] text-[17px] font-bold` (좌측 가이드/스피커 아이콘 포함).
 8. **SeniorListCard:** 담당 어르신 선택 카드. `bg-[#F2F4F6] active:bg-[#E8F3FF] rounded-[20px] p-5 flex items-center justify-between` (좌측: 성함 `20px` + 등급/연령 `15px`, 우측: `혜택 N건 >` 파란색 강조 텍스트).
 9. **IdScanFrame:** 신분증 스캔 오버레이. 어두운 배경(`bg-black/55`) 중앙에 가로형 카드 비율(`aspect-[1.586/1] rounded-[16px]`)의 투명 프레임 배치. 기본 `border-2 border-white/80`, 인식 준비 `border-[#3182F6] ring-4 ring-[#3182F6]/30`, 인식 성공 `border-[#00C471]`. 프레임 하단에 상태 안내 알약(`bg-black/70 text-white text-[16px] font-semibold px-4 py-2 rounded-full`).
+
+## 6. Motion System (`A-2 + B-2 + C-2 + S-3 Slow`)
+- **목적:** 60대 이상 요양보호사와 와상 어르신이 화면 변화를 놓치지 않고 따라올 수 있도록 **빠른 스냅/바운스를 배제하고 부드러운 감속 템포**를 유지한다.
+- **공통 커브 (Ease):** `cubic-bezier(0.25, 0.8, 0.25, 1)` (초반 급가속을 줄인 완만한 감속)
+- **전역 속도 토큰 (CSS 변수로 일괄 조정 가능):**
+  - `--motion-press`: `200ms` (버튼·카드 터치 눌림 피드백)
+  - `--motion-page`: `500ms` (화면 전환 — 더 느리게 조정 시 `600ms`로 변경)
+  - `--motion-feedback`: `460ms` (배너·카드 순차 등장)
+  - `--motion-stagger`: `90ms` (항목 간 지연, 최대 4단계까지만 적용)
+  - `--motion-icon`: `560ms` (완료·경고 76px 원형 아이콘 안착)
+  - `--motion-sheet`: `480ms` (바텀시트·모달 열림, 배경 딤 `380ms`)
+- **컴포넌트별 규칙:**
+  1. **버튼·선택 카드 (`A-2`):** `BottomCTA`, `SelectButton`, `SeniorListCard`, `TopHeader` 버튼에 `scale(0.96)` 눌림 + Pressed 컬러 전환 + `-webkit-tap-highlight-color: transparent`.
+  2. **화면 전환 (`B-2`):** `PageContainer` 루트에 `key={currentView}`를 부여해 전환마다 페이드 + `14px` 상향 슬라이드(`page-enter-calm`) 실행.
+  3. **보조 피드백 (`C-2`):** `CaregiverGuideBanner`, `InfoCard`, `SeniorListCard` 목록에 순차 페이드업(최대 3~4개 지연 제한) 적용. `IntentFailedView(5-B)`, `FaxSendingView(7 failed)`, `ReceiptView(8)` 상단 `76px` 아이콘에 부드러운 안착(`icon-settle-in`) 적용.
+- **접근성:** `@media (prefers-reduced-motion: reduce)` 환경에서는 이동/확대 애니메이션을 비활성화한다.

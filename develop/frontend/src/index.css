@@ -654,3 +654,129 @@
     transition: none !important;
   }
 }
+
+/* ============================================================
+   Motion System: A-2 + B-2 + C-2 + S-3 (Slow)
+   - 모든 duration은 :root CSS 변수 기반 유틸리티로만 사용
+   - 하드코딩된 Tailwind duration 클래스 사용 금지
+   ============================================================ */
+:root {
+  --motion-ease-calm: cubic-bezier(0.25, 0.8, 0.25, 1);
+  --motion-press: 200ms;
+  --motion-page: 500ms;      /* 더 느리게 하려면 600ms로 변경 */
+  --motion-feedback: 460ms;
+  --motion-stagger: 90ms;
+  --motion-icon: 560ms;
+  --motion-sheet: 480ms;
+  --motion-backdrop: 380ms;
+}
+
+/* A-2: 버튼·선택 카드 눌림 */
+.btn-press-calm {
+  transition:
+    transform var(--motion-press) ease-out,
+    background-color var(--motion-press) ease-out,
+    border-color var(--motion-press) ease-out,
+    box-shadow var(--motion-press) ease-out;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.btn-press-calm:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+/* B-2: 페이지 전환 (Fade + Gentle Rise) */
+@keyframes page-enter-calm {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.anim-page-enter {
+  animation: page-enter-calm var(--motion-page) var(--motion-ease-calm) both;
+}
+
+/* C-2: 카드·배너 순차 페이드업 (--stagger-index: 0, 1, 2, 3) */
+@keyframes element-stagger-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.anim-stagger {
+  animation: element-stagger-up var(--motion-feedback) var(--motion-ease-calm) both;
+  animation-delay: calc(var(--stagger-index, 0) * var(--motion-stagger));
+}
+
+/* C-2: 완료/경고 76px 아이콘 부드러운 안착 */
+@keyframes icon-settle-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.88);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.anim-icon-pop {
+  animation: icon-settle-in var(--motion-icon) var(--motion-ease-calm) both;
+}
+
+/* 바텀시트 & A4 모달 */
+@keyframes sheet-slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.anim-sheet-up {
+  animation: sheet-slide-up var(--motion-sheet) var(--motion-ease-calm) both;
+}
+
+@keyframes backdrop-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.anim-backdrop {
+  animation: backdrop-fade-in var(--motion-backdrop) ease-out both;
+}
+
+.progress-fill-calm {
+  transition: width var(--motion-page) var(--motion-ease-calm);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-page-enter,
+  .anim-stagger,
+  .anim-icon-pop,
+  .anim-sheet-up,
+  .anim-backdrop {
+    animation: none !important;
+  }
+  .progress-fill-calm {
+    transition: none !important;
+  }
+  .btn-press-calm {
+    transition: background-color 120ms ease-out !important;
+  }
+  .btn-press-calm:active:not(:disabled) {
+    transform: none !important;
+  }
+}

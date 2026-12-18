@@ -160,7 +160,7 @@ export default function ReceiptView({
         showReplay={true}
       />
 
-      <div className="mt-6 w-[76px] h-[76px] rounded-full bg-[#00C471]/15 text-[#00C471] flex items-center justify-center">
+      <div className="anim-icon-pop mt-6 w-[76px] h-[76px] rounded-full bg-[#00C471]/15 text-[#00C471] flex items-center justify-center">
         <CheckCircle2 size={42} aria-hidden="true" />
       </div>
 
@@ -168,12 +168,17 @@ export default function ReceiptView({
         팩스 신청이 완료되었어요
       </h1>
 
-      <InfoCard title="팩스 접수 영수증" className="mt-6 w-full text-left">
+      <InfoCard
+        title="팩스 접수 영수증"
+        className="mt-6 w-full text-left anim-stagger"
+        style={{ '--stagger-index': 0 }}
+      >
         <div className="mt-1 w-full">
-          {receiptRows.map((row) => (
+          {receiptRows.map((row, rowIndex) => (
             <div
               key={row.label}
-              className="flex items-start justify-between gap-3 py-2.5 border-b border-[#191F28]/10 last:border-b-0"
+              className="anim-stagger flex items-start justify-between gap-3 py-2.5 border-b border-[#191F28]/10 last:border-b-0"
+              style={{ '--stagger-index': Math.min(rowIndex, 3) }}
             >
               <span className="shrink-0 text-[16px] font-medium text-[#8B95A1]">
                 {row.label}
@@ -187,7 +192,10 @@ export default function ReceiptView({
       </InfoCard>
 
       <div className="mt-4 w-full flex flex-col gap-2.5">
-        <div className="flex items-center gap-2.5 rounded-[16px] bg-[#00C471]/10 px-4 py-3.5">
+        <div
+          className="anim-stagger flex items-center gap-2.5 rounded-[16px] bg-[#00C471]/10 px-4 py-3.5"
+          style={{ '--stagger-index': 1 }}
+        >
           <BellRing
             size={20}
             className="shrink-0 text-[#00C471]"
@@ -198,7 +206,10 @@ export default function ReceiptView({
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 rounded-[16px] bg-[#E8F3FF] px-4 py-3.5">
+        <div
+          className="anim-stagger flex items-center gap-2.5 rounded-[16px] bg-[#E8F3FF] px-4 py-3.5"
+          style={{ '--stagger-index': 2 }}
+        >
           <ShieldCheck
             size={20}
             className="shrink-0 text-[#3182F6]"
@@ -220,7 +231,7 @@ export default function ReceiptView({
               setActiveDocPage(1);
               setIsDocModalOpen(true);
             }}
-            className="min-h-[54px] w-full rounded-[16px] bg-[#E8F3FF] active:bg-[#3182F6]/20 text-[#1B64DA] text-[17px] font-bold flex items-center justify-center gap-2"
+            className="btn-press-calm min-h-[54px] w-full rounded-[16px] bg-[#E8F3FF] active:bg-[#3182F6]/20 text-[#1B64DA] text-[17px] font-bold flex items-center justify-center gap-2"
           >
             <FileText size={20} aria-hidden="true" />
             발송된 서류 보기 / 저장
@@ -229,8 +240,8 @@ export default function ReceiptView({
       />
 
       {isDocModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="w-full max-w-[520px] max-h-[85%] flex flex-col overflow-hidden rounded-[24px] bg-white">
+        <div className="anim-backdrop fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <div className="anim-sheet-up w-full max-w-[520px] max-h-[85%] flex flex-col overflow-hidden rounded-[24px] bg-white">
             <div className="flex items-center justify-between gap-3 px-5 pt-5 pb-3">
               <h2 className="text-left text-[20px] font-bold leading-[1.4] text-[#191F28]">
                 발송된 서류
@@ -239,7 +250,7 @@ export default function ReceiptView({
                 type="button"
                 onClick={closeDocModal}
                 aria-label="닫기"
-                className="shrink-0 w-9 h-9 rounded-full bg-[#F2F4F6] text-[#4E5968] flex items-center justify-center active:bg-[#191F28]/10"
+                className="btn-press-calm shrink-0 w-9 h-9 rounded-full bg-[#F2F4F6] text-[#4E5968] flex items-center justify-center active:bg-[#191F28]/10"
               >
                 <X size={20} aria-hidden="true" />
               </button>
@@ -249,7 +260,7 @@ export default function ReceiptView({
               <button
                 type="button"
                 onClick={() => setActiveDocPage(1)}
-                className={`flex-1 min-h-[44px] rounded-[14px] text-[15px] font-bold ${
+                className={`btn-press-calm flex-1 min-h-[44px] rounded-[14px] text-[15px] font-bold ${
                   activeDocPage === 1
                     ? 'bg-[#3182F6] text-white'
                     : 'bg-[#F2F4F6] text-[#4E5968]'
@@ -260,7 +271,7 @@ export default function ReceiptView({
               <button
                 type="button"
                 onClick={() => setActiveDocPage(2)}
-                className={`flex-1 min-h-[44px] rounded-[14px] text-[15px] font-bold ${
+                className={`btn-press-calm flex-1 min-h-[44px] rounded-[14px] text-[15px] font-bold ${
                   activeDocPage === 2
                     ? 'bg-[#3182F6] text-white'
                     : 'bg-[#F2F4F6] text-[#4E5968]'
@@ -388,7 +399,7 @@ export default function ReceiptView({
               <button
                 type="button"
                 onClick={() => printApplicationDocument(activeDoc)}
-                className="min-h-[54px] w-full rounded-[16px] bg-[#3182F6] active:bg-[#1B64DA] text-white text-[17px] font-bold flex items-center justify-center gap-2"
+                className="btn-press-calm min-h-[54px] w-full rounded-[16px] bg-[#3182F6] active:bg-[#1B64DA] text-white text-[17px] font-bold flex items-center justify-center gap-2"
               >
                 <Printer size={20} aria-hidden="true" />
                 인쇄하기
@@ -397,7 +408,7 @@ export default function ReceiptView({
               <button
                 type="button"
                 onClick={() => downloadApplicationDocument(activeDoc)}
-                className="min-h-[54px] w-full rounded-[16px] bg-[#E8F3FF] active:bg-[#3182F6]/20 text-[#1B64DA] text-[17px] font-bold flex items-center justify-center gap-2"
+                className="btn-press-calm min-h-[54px] w-full rounded-[16px] bg-[#E8F3FF] active:bg-[#3182F6]/20 text-[#1B64DA] text-[17px] font-bold flex items-center justify-center gap-2"
               >
                 <Download size={20} aria-hidden="true" />
                 서류 저장
@@ -406,7 +417,7 @@ export default function ReceiptView({
               <button
                 type="button"
                 onClick={closeDocModal}
-                className="min-h-[54px] w-full rounded-[16px] bg-[#F2F4F6] active:bg-[#191F28]/10 text-[#4E5968] text-[17px] font-bold flex items-center justify-center"
+                className="btn-press-calm min-h-[54px] w-full rounded-[16px] bg-[#F2F4F6] active:bg-[#191F28]/10 text-[#4E5968] text-[17px] font-bold flex items-center justify-center"
               >
                 닫기
               </button>

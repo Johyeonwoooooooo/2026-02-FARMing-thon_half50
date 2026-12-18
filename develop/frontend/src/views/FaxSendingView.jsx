@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -17,7 +17,6 @@ import {
   CaregiverGuideBanner,
 } from '../components/ui/index.js';
 import {
-  sendFaxAndNotifyGuardian,
   downloadApplicationDocument,
   printApplicationDocument,
   createFallbackApplicationDocument,
@@ -40,67 +39,22 @@ export default function FaxSendingView({
   onBack,
   onReplayTts,
   isSpeaking = false,
+  faxSubState = 'ready',
+  faxProgress = { activeStepIndex: 0, completedSteps: 0, pageSent: 0 },
+  onStartFax,
+  onChangeFaxSubState,
 }) {
   const activeDoc = applicationDoc || createFallbackApplicationDocument({ senior, benefit });
 
-  const [viewState, setViewState] = useState('ready');
   const [simulateBusy, setSimulateBusy] = useState(false);
-  const [activeStepIndex, setActiveStepIndex] = useState(0);
-  const [completedSteps, setCompletedSteps] = useState(0);
-  const [pageSent, setPageSent] = useState(0);
   const [previewModalPage, setPreviewModalPage] = useState(null);
 
-  const isMountedRef = useRef(true);
-  const navTimerRef = useRef(null);
-
-  useEffect(() => {
-    isMountedRef.current = true;
-    return () => {
-      isMountedRef.current = false;
-      if (navTimerRef.current) {
-        clearTimeout(navTimerRef.current);
-        navTimerRef.current = null;
-      }
-    };
-  }, []);
-
-  const startFaxTransmission = async (busyFlag) => {
-    setActiveStepIndex(0);
-    setCompletedSteps(0);
-    setPageSent(0);
-    setViewState('sending');
-
-    let result = null;
-    try {
-      result = await sendFaxAndNotifyGuardian(activeDoc, {
-        simulateBusy: busyFlag,
-        onProgress: (stepIndex, sentCount) => {
-          if (!isMountedRef.current) return;
-          setActiveStepIndex(stepIndex);
-          setCompletedSteps(stepIndex);
-          setPageSent(sentCount || 0);
-        },
-      });
-    } catch (err) {
-      result = { success: false };
-    }
-
-    if (!isMountedRef.current) return;
-
-    if (result?.success) {
-      setCompletedSteps(4);
-      setPageSent(2);
-      navTimerRef.current = setTimeout(() => {
-        if (!isMountedRef.current) return;
-        onFaxComplete?.(result);
-      }, 600);
-    } else {
-      setViewState('failed');
-    }
-  };
+  const activeStepIndex = faxProgress?.activeStepIndex || 0;
+  const completedSteps = faxProgress?.completedSteps || 0;
+  const pageSent = faxProgress?.pageSent || 0;
 
   const progressPercent =
-    viewState !== 'sending'
+    faxSubState !== 'sending'
       ? 0
       : completedSteps >= 4
         ? 100
@@ -114,9 +68,8 @@ export default function FaxSendingView({
 
   return (
     <div className="min-h-screen bg-[#FFFFFF]">
-      {/* ───────────────────── State A : ready ───────────────────── */}
-      {viewState === 'ready' && (
-        <PageContainer className="pb-36">
+      {faxSubState === 'ready' && (
+        <PageContainer key="7-ready" className="pb-36">
           <TopHeader
             onBack={onBack}
             onReplayTts={onReplayTts}
@@ -130,11 +83,11 @@ export default function FaxSendingView({
           />
 
           <div className="mt-4 grid grid-cols-2 gap-3">
-            {/* 썸네일 1 : 신청서 */}
             <button
               type="button"
               onClick={() => setPreviewModalPage(1)}
-              className="bg-[#F2F4F6] rounded-[20px] p-4 text-left border border-[#191F28]/5 active:bg-[#E8F3FF]"
+              className="bg-[#F2F4F6] rounded-[20px] p-4 text-left border border-[#191F28]/5 active:bg-[#E8F3FF] btn-press-calm anim-stagger"
+              style={{ '--stagger-index': 0 }}
             >
               <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-[#E8F3FF] text-[#1B64DA] text-[13px] font-bold">
                 1/2 신청서 (서명 포함)
@@ -159,11 +112,11 @@ export default function FaxSendingView({
               <p className="mt-3 text-[15px] font-bold text-[#3182F6]">탭해서 크게 보기</p>
             </button>
 
-            {/* 썸네일 2 : 신분증 사본 */}
             <button
               type="button"
               onClick={() => setPreviewModalPage(2)}
-              className="bg-[#F2F4F6] rounded-[20px] p-4 text-left border border-[#191F28]/5 active:bg-[#E8F3FF]"
+              className="bg-[#F2F4F6] rounded-[20px] p-4 text-left border border-[#191F28]/5 active:bg-[#E8F3FF] btn-press-calm anim-stagger"
+              style={{ '--stagger-index': 1 }}
             >
               <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-[#E8F3FF] text-[#1B64DA] text-[13px] font-bold">
                 2/2 신분증 사본 (뒷자리 마스킹)
@@ -184,7 +137,11 @@ export default function FaxSendingView({
             </button>
           </div>
 
-          <InfoCard title="팩스 수신 정보" className="mt-4">
+          <InfoCard
+            title="팩스 수신 정보"
+            className="mt-4 anim-stagger"
+            style={{ '--stagger-index': 2 }}
+          >
             <div className="space-y-3">
               <div className="flex items-start justify-between gap-3">
                 <span className="text-[17px] font-bold text-[#4E5968]">수신 기관명</span>
@@ -228,14 +185,13 @@ export default function FaxSendingView({
 
           <BottomCTA
             label="이 서류로 팩스 보내기"
-            onClick={() => startFaxTransmission(simulateBusy)}
+            onClick={() => onStartFax?.(simulateBusy)}
           />
         </PageContainer>
       )}
 
-      {/* ───────────────────── State B : sending ───────────────────── */}
-      {viewState === 'sending' && (
-        <PageContainer centered className="pt-[54px]">
+      {faxSubState === 'sending' && (
+        <PageContainer key="7-sending" centered className="pt-[54px]">
           <TopHeader
             onReplayTts={onReplayTts}
             isSpeaking={isSpeaking}
@@ -273,12 +229,15 @@ export default function FaxSendingView({
 
           <div className="mt-5 w-full h-3 rounded-full bg-[#F2F4F6] overflow-hidden">
             <div
-              className="h-full rounded-full bg-[#3182F6] transition-all duration-500"
+              className="h-full rounded-full bg-[#3182F6] progress-fill-calm"
               style={{ width: `${progressPercent}%` }}
             />
           </div>
 
-          <InfoCard className="mt-5 w-full text-left">
+          <InfoCard
+            className="mt-5 w-full text-left anim-stagger"
+            style={{ '--stagger-index': 1 }}
+          >
             <ul className="space-y-4">
               {faxSteps.map((stepLabel, index) => {
                 const isDone = index < completedSteps;
@@ -315,16 +274,15 @@ export default function FaxSendingView({
         </PageContainer>
       )}
 
-      {/* ───────────────────── State C : failed ───────────────────── */}
-      {viewState === 'failed' && (
-        <PageContainer centered className="pt-[54px] pb-44">
+      {faxSubState === 'failed' && (
+        <PageContainer key="7-failed" centered className="pt-[54px] pb-44">
           <TopHeader
-            onBack={() => setViewState('ready')}
+            onBack={() => onChangeFaxSubState?.('ready')}
             onReplayTts={onReplayTts}
             isSpeaking={isSpeaking}
           />
 
-          <div className="mt-8 w-[76px] h-[76px] rounded-full bg-[#F04452]/15 text-[#F04452] flex items-center justify-center">
+          <div className="mt-8 w-[76px] h-[76px] rounded-full bg-[#F04452]/15 text-[#F04452] flex items-center justify-center anim-icon-pop">
             <AlertCircle size={40} />
           </div>
 
@@ -335,20 +293,21 @@ export default function FaxSendingView({
           <InfoCard
             title="서류는 안전하게 임시 보관 중이에요"
             summary="주민센터 팩스 회선이 잠시 혼잡합니다. 잠시 후 다시 보내시거나, 완성된 서류를 내려받아 직접 제출하실 수 있어요."
-            className="mt-6 w-full text-left"
+            className="mt-6 w-full text-left anim-stagger"
+            style={{ '--stagger-index': 1 }}
           />
 
           <BottomCTA
             label="다시 보내기"
             onClick={() => {
               setSimulateBusy(false);
-              startFaxTransmission(false);
+              onStartFax?.(false);
             }}
             secondarySlot={
               <button
                 type="button"
                 onClick={() => downloadApplicationDocument(activeDoc)}
-                className="w-full min-h-[54px] rounded-[16px] bg-[#F2F4F6] active:bg-[#E8F3FF] text-[#191F28] text-[17px] font-bold flex items-center justify-center gap-2"
+                className="w-full min-h-[54px] rounded-[16px] bg-[#F2F4F6] active:bg-[#E8F3FF] text-[#191F28] text-[17px] font-bold flex items-center justify-center gap-2 btn-press-calm"
               >
                 <Download size={18} />
                 완성된 서류 내려받기
@@ -358,10 +317,9 @@ export default function FaxSendingView({
         </PageContainer>
       )}
 
-      {/* ───────────────────── A4 2-Page Preview Modal ───────────────────── */}
       {previewModalPage !== null && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="bg-[#FFFFFF] rounded-[20px] p-5 max-h-[85%] overflow-y-auto w-full max-w-[520px] text-left">
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 anim-backdrop">
+          <div className="bg-[#FFFFFF] rounded-[20px] p-5 max-h-[85%] overflow-y-auto w-full max-w-[520px] text-left anim-sheet-up">
             <div className="flex items-center justify-between gap-3">
               <h3 className="text-[20px] font-bold text-[#191F28]">
                 완성된 서류 원본 (총 2매)
@@ -369,7 +327,7 @@ export default function FaxSendingView({
               <button
                 type="button"
                 onClick={() => setPreviewModalPage(null)}
-                className="w-[44px] h-[44px] rounded-full bg-[#F2F4F6] active:bg-[#E8F3FF] flex items-center justify-center text-[#4E5968]"
+                className="w-[44px] h-[44px] rounded-full bg-[#F2F4F6] active:bg-[#E8F3FF] flex items-center justify-center text-[#4E5968] btn-press-calm"
                 aria-label="닫기"
               >
                 <X size={22} />
@@ -382,8 +340,8 @@ export default function FaxSendingView({
                 onClick={() => setPreviewModalPage(1)}
                 className={
                   previewModalPage === 1
-                    ? 'flex-1 min-h-[48px] rounded-[14px] bg-[#E8F3FF] text-[#1B64DA] text-[16px] font-bold'
-                    : 'flex-1 min-h-[48px] rounded-[14px] bg-[#F2F4F6] text-[#4E5968] text-[16px] font-bold'
+                    ? 'flex-1 min-h-[48px] rounded-[14px] bg-[#E8F3FF] text-[#1B64DA] text-[16px] font-bold btn-press-calm'
+                    : 'flex-1 min-h-[48px] rounded-[14px] bg-[#F2F4F6] text-[#4E5968] text-[16px] font-bold btn-press-calm'
                 }
               >
                 1매 신청서
@@ -393,8 +351,8 @@ export default function FaxSendingView({
                 onClick={() => setPreviewModalPage(2)}
                 className={
                   previewModalPage === 2
-                    ? 'flex-1 min-h-[48px] rounded-[14px] bg-[#E8F3FF] text-[#1B64DA] text-[16px] font-bold'
-                    : 'flex-1 min-h-[48px] rounded-[14px] bg-[#F2F4F6] text-[#4E5968] text-[16px] font-bold'
+                    ? 'flex-1 min-h-[48px] rounded-[14px] bg-[#E8F3FF] text-[#1B64DA] text-[16px] font-bold btn-press-calm'
+                    : 'flex-1 min-h-[48px] rounded-[14px] bg-[#F2F4F6] text-[#4E5968] text-[16px] font-bold btn-press-calm'
                 }
               >
                 2매 신분증 사본
@@ -519,7 +477,7 @@ export default function FaxSendingView({
               <button
                 type="button"
                 onClick={() => printApplicationDocument(activeDoc)}
-                className="flex-1 min-h-[56px] rounded-[16px] bg-[#F2F4F6] active:bg-[#E8F3FF] text-[#191F28] text-[17px] font-bold flex items-center justify-center gap-2"
+                className="flex-1 min-h-[56px] rounded-[16px] bg-[#F2F4F6] active:bg-[#E8F3FF] text-[#191F28] text-[17px] font-bold flex items-center justify-center gap-2 btn-press-calm"
               >
                 <Printer size={20} />
                 인쇄
@@ -527,7 +485,7 @@ export default function FaxSendingView({
               <button
                 type="button"
                 onClick={() => downloadApplicationDocument(activeDoc)}
-                className="flex-1 min-h-[56px] rounded-[16px] bg-[#F2F4F6] active:bg-[#E8F3FF] text-[#191F28] text-[17px] font-bold flex items-center justify-center gap-2"
+                className="flex-1 min-h-[56px] rounded-[16px] bg-[#F2F4F6] active:bg-[#E8F3FF] text-[#191F28] text-[17px] font-bold flex items-center justify-center gap-2 btn-press-calm"
               >
                 <Download size={20} />
                 저장
@@ -535,7 +493,7 @@ export default function FaxSendingView({
               <button
                 type="button"
                 onClick={() => setPreviewModalPage(null)}
-                className="flex-1 min-h-[56px] rounded-[16px] bg-[#3182F6] active:bg-[#1B64DA] text-[#FFFFFF] text-[17px] font-bold flex items-center justify-center"
+                className="flex-1 min-h-[56px] rounded-[16px] bg-[#3182F6] active:bg-[#1B64DA] text-[#FFFFFF] text-[17px] font-bold flex items-center justify-center btn-press-calm"
               >
                 닫기
               </button>

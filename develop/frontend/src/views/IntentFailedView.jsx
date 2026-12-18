@@ -13,7 +13,7 @@ export default function IntentFailedView({
     <PageContainer centered className="pt-[54px]">
       <TopHeader onBack={onBack} onReplayTts={onReplayTts} isSpeaking={isSpeaking} />
 
-      <div className="mt-8 w-[76px] h-[76px] rounded-full bg-[#F04452]/15 text-[#F04452] flex items-center justify-center">
+      <div className="anim-icon-pop mt-8 w-[76px] h-[76px] rounded-full bg-[#F04452]/15 text-[#F04452] flex items-center justify-center">
         <XCircle size={40} />
       </div>
 
@@ -22,7 +22,8 @@ export default function IntentFailedView({
       </h1>
 
       <InfoCard
-        className="mt-6 w-full text-left"
+        className="mt-6 w-full text-left anim-stagger"
+        style={{ '--stagger-index': 1 }}
         title="보호자 알림 발송 완료"
         summary={`본인 동의가 확인되지 않아 서류는 전송되지 않았습니다. 보호자(${senior.guardianName} 님)에게 신청 시도 및 중단 알림을 발송했습니다.`}
       />

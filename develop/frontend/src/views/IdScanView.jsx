@@ -207,7 +207,11 @@ export default function IdScanView({
 
       {/* Security notice */}
       <div className="mt-5">
-        <InfoCard title="개인정보 보호 안내">
+        <InfoCard
+          className="anim-stagger"
+          style={{ '--stagger-index': 1 }}
+          title="개인정보 보호 안내"
+        >
           <div className="flex items-start gap-3">
             <ShieldCheck className="mt-0.5 h-6 w-6 shrink-0 text-[#3182F6]" aria-hidden="true" />
             <p className="text-[18px] font-medium leading-[1.5] text-[#4E5968]">
@@ -223,7 +227,7 @@ export default function IdScanView({
           type="button"
           onClick={() => runScan(false)}
           disabled={isScanning}
-          className="w-full min-h-[56px] rounded-[16px] bg-[#3182F6] active:bg-[#1B64DA] text-white text-[18px] font-bold inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+          className="btn-press-calm w-full min-h-[56px] rounded-[16px] bg-[#3182F6] active:bg-[#1B64DA] text-white text-[18px] font-bold inline-flex items-center justify-center gap-2 disabled:opacity-50"
         >
           <ScanLine className="h-5 w-5" aria-hidden="true" />
           자동 촬영 시뮬레이션 (정상)
@@ -233,7 +237,7 @@ export default function IdScanView({
           type="button"
           onClick={() => runScan(true)}
           disabled={isScanning}
-          className="w-full min-h-[56px] rounded-[16px] bg-[#F2F4F6] active:bg-[#E8F3FF] text-[#191F28] text-[17px] font-bold inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+          className="btn-press-calm w-full min-h-[56px] rounded-[16px] bg-[#F2F4F6] active:bg-[#E8F3FF] text-[#191F28] text-[17px] font-bold inline-flex items-center justify-center gap-2 disabled:opacity-50"
         >
           다른 어르신 신분증 오스캔 테스트
         </button>
@@ -241,8 +245,8 @@ export default function IdScanView({
 
       {/* Normal OCR match sheet */}
       {sheetType === 'match' && (
-        <div className="fixed inset-0 z-50 flex items-end bg-black/50">
-          <div className="w-full rounded-t-[24px] bg-white p-6 pb-9">
+        <div className="anim-backdrop fixed inset-0 z-50 flex items-end bg-black/50">
+          <div className="anim-sheet-up w-full rounded-t-[24px] bg-white p-6 pb-9">
             <div className="flex flex-col items-center text-center">
               <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#00C471]/10">
                 <CheckCircle2 className="h-8 w-8 text-[#00C471]" aria-hidden="true" />
@@ -279,14 +283,14 @@ export default function IdScanView({
               <button
                 type="button"
                 onClick={handleConfirm}
-                className="w-full h-[60px] rounded-[16px] bg-[#3182F6] active:bg-[#1B64DA] text-white text-[19px] font-bold transition-colors"
+                className="btn-press-calm w-full h-[60px] rounded-[16px] bg-[#3182F6] active:bg-[#1B64DA] text-white text-[19px] font-bold"
               >
                 맞아요, 다음으로
               </button>
               <button
                 type="button"
                 onClick={resetToIdle}
-                className="w-full h-[56px] rounded-[16px] bg-[#F2F4F6] text-[#4E5968] text-[18px] font-bold transition-colors"
+                className="btn-press-calm w-full h-[56px] rounded-[16px] bg-[#F2F4F6] text-[#4E5968] text-[18px] font-bold"
               >
                 다시 찍기
               </button>
@@ -297,8 +301,8 @@ export default function IdScanView({
 
       {/* Mismatch warning sheet */}
       {sheetType === 'mismatch' && (
-        <div className="fixed inset-0 z-50 flex items-end bg-black/50">
-          <div className="w-full rounded-t-[24px] bg-white p-6 pb-9">
+        <div className="anim-backdrop fixed inset-0 z-50 flex items-end bg-black/50">
+          <div className="anim-sheet-up w-full rounded-t-[24px] bg-white p-6 pb-9">
             <div className="flex flex-col items-center text-center">
               <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#F04452]/10">
                 <AlertTriangle className="h-8 w-8 text-[#F04452]" aria-hidden="true" />
@@ -318,7 +322,7 @@ export default function IdScanView({
               <button
                 type="button"
                 onClick={resetToIdle}
-                className="w-full h-[60px] rounded-[16px] bg-[#F04452] text-white text-[19px] font-bold transition-opacity active:opacity-90"
+                className="btn-press-calm w-full h-[60px] rounded-[16px] bg-[#F04452] text-white text-[19px] font-bold"
               >
                 다시 찍기
               </button>

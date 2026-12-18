@@ -100,7 +100,7 @@ export default function SeniorListView({
           <button
             type="button"
             onClick={handleRetry}
-            className="mt-5 min-h-[56px] w-full rounded-[16px] bg-[#3182F6] active:bg-[#1B64DA] text-white text-[18px] font-bold transition-colors"
+            className="btn-press-calm mt-5 min-h-[56px] w-full rounded-[16px] bg-[#3182F6] active:bg-[#1B64DA] text-white text-[18px] font-bold"
           >
             다시 불러오기
           </button>
@@ -123,7 +123,7 @@ export default function SeniorListView({
 
       {!isLoading && !hasError && seniors.length > 0 && (
         <div className="mt-6 flex flex-col gap-3">
-          {seniors.map((senior) => (
+          {seniors.map((senior, seniorIndex) => (
             <SeniorListCard
               key={senior.id}
               name={senior.name}
@@ -134,6 +134,8 @@ export default function SeniorListView({
                   ? senior.recommendedBenefits.length
                   : 0
               }
+              className="anim-stagger"
+              style={{ '--stagger-index': Math.min(seniorIndex, 3) }}
               onClick={() => onSelectSenior(senior)}
             />
           ))}

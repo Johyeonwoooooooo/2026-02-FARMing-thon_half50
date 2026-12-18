@@ -220,7 +220,11 @@ export default function SignatureView({
         message="어르신 손가락으로 아래 네모 칸에 서명하실 수 있게 폰을 대주세요."
       />
 
-      <InfoCard title="팩스로 신청할 내용이에요" className="mt-4">
+      <InfoCard
+        title="팩스로 신청할 내용이에요"
+        className="mt-4 anim-stagger"
+        style={{ '--stagger-index': 1 }}
+      >
         <div className="mt-1 flex flex-col gap-3">
           <div className="flex items-start justify-between gap-4">
             <span className="shrink-0 text-[16px] font-medium text-[#8B95A1]">
@@ -251,7 +255,7 @@ export default function SignatureView({
         <button
           type="button"
           onClick={openDocument}
-          className="mt-5 min-h-[52px] w-full rounded-[14px] bg-white border border-[#3182F6]/30 text-[#1B64DA] text-[17px] font-bold flex items-center justify-center gap-2 active:bg-[#E8F3FF]"
+          className="btn-press-calm mt-5 min-h-[52px] w-full rounded-[14px] bg-white border border-[#3182F6]/30 text-[#1B64DA] text-[17px] font-bold flex items-center justify-center gap-2 active:bg-[#E8F3FF]"
         >
           <FileText size={20} aria-hidden="true" />
           완성된 서류 원본 보기
@@ -270,7 +274,7 @@ export default function SignatureView({
             type="button"
             onClick={clearSignature}
             disabled={isSubmitting}
-            className="flex min-h-[44px] shrink-0 items-center gap-1.5 px-3.5 rounded-full bg-[#F2F4F6] text-[#4E5968] text-[15px] font-semibold disabled:opacity-50"
+            className="btn-press-calm flex min-h-[44px] shrink-0 items-center gap-1.5 px-3.5 rounded-full bg-[#F2F4F6] text-[#4E5968] text-[15px] font-semibold disabled:opacity-50"
           >
             <RotateCcw size={17} aria-hidden="true" />
             다시 쓰기
@@ -324,12 +328,12 @@ export default function SignatureView({
 
       {isDocumentOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
+          className="anim-backdrop fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
           aria-label="완성된 신청서 원본"
         >
-          <div className="w-full max-h-[85%] overflow-y-auto bg-white rounded-[20px] p-5 text-[#191F28]">
+          <div className="anim-sheet-up w-full max-h-[85%] overflow-y-auto bg-white rounded-[20px] p-5 text-[#191F28]">
             <div className="flex items-start justify-between gap-3">
               <h2 className="text-[20px] font-bold leading-[1.35] text-[#191F28]">
                 사회보장급여(복지)
@@ -340,7 +344,7 @@ export default function SignatureView({
                 type="button"
                 onClick={closeDocument}
                 aria-label="서류 닫기"
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#F2F4F6] text-[#4E5968]"
+                className="btn-press-calm flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#F2F4F6] text-[#4E5968]"
               >
                 <X size={20} aria-hidden="true" />
               </button>
@@ -384,7 +388,7 @@ export default function SignatureView({
             <button
               type="button"
               onClick={closeDocument}
-              className="mt-5 min-h-[56px] w-full rounded-[16px] bg-[#3182F6] text-white text-[18px] font-bold active:bg-[#1B64DA]"
+              className="btn-press-calm mt-5 min-h-[56px] w-full rounded-[16px] bg-[#3182F6] text-white text-[18px] font-bold active:bg-[#1B64DA]"
             >
               서류 확인 완료
             </button>
