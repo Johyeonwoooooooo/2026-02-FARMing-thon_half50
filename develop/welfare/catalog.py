@@ -166,18 +166,25 @@ class Catalog:
                     raise CatalogError(source, "invalidResponse")
         return list({policy.serviceId: policy for policy in policies}.values()), total
 
-    def withDetails(self, policy: Policy) -> Policy:
-        source = policy.source
+    def detail(self, source: Source, serviceId: str) -> Policy:
+        """Fetch one policy by its upstream servId (one request, no list scan)."""
         if source == "private":
-            return policy
+            raise CatalogError(source, "privateDetailUnsupported")
         _, url = xmlOperations[source]
-        params = {"servId": policy.serviceId}
+        params = {"servId": serviceId}
         if source == "central":
             params["callTp"] = "D"
         root = readXml(self.request(source, url, params).content, source)
         for node in root.iter():
-            detail = readXmlPolicy(node, source)
-            if detail is not None and detail.serviceId == policy.serviceId:
-                updates = {name: value for name, value in vars(detail).items() if value is not None}
-                return replace(policy, **updates)
+            policy = readXmlPolicy(node, source)
+            if policy is not None and policy.serviceId == serviceId:
+                return policy
         raise CatalogError(source, "invalidDetail")
+
+    def withDetails(self, policy: Policy) -> Policy:
+        source = policy.source
+        if source == "private":
+            return policy
+        detail = self.detail(source, policy.serviceId)
+        updates = {name: value for name, value in vars(detail).items() if value is not None}
+        return replace(policy, **updates)

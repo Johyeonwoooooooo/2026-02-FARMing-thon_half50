@@ -24,12 +24,13 @@ class InterviewTests(unittest.TestCase):
         self.addCleanup(config.stop)
         self.client = app.test_client()
         self.headers = {"X-Interview": "1"}
+        self.client.delete("/api/session")
         self.post = self.enterContext(patch.object(provider.requests, "post"))
         self.post.return_value.status_code = 200
 
     def review(self, text, step="intent", name="김영수"):
         return self.client.post("/api/review", headers=self.headers, json={
-            "step": step, "text": text, "benefit": "기초연금", "name": name
+            "step": step, "text": text, "benefit": "복지용구 추가급여", "name": name
         })
 
     def mockJudgment(self, state, quote):
@@ -84,27 +85,27 @@ class InterviewTests(unittest.TestCase):
         self.assertTrue(payload["response_format"]["json_schema"]["strict"])
 
     def testDefaultReviewNeedsNoOntology(self):
-        self.mockJudgment("clear", "기초연금")
+        self.mockJudgment("clear", "복지용구 추가급여")
         with patch.object(knowledge, "lookupFacts", return_value=None) as lookup:
-            self.assertEqual(200, self.review("기초연금", "benefit").status_code)
-            lookup.assert_called_once_with("benefit-basic-pension", "benefit")
+            self.assertEqual(200, self.review("복지용구 추가급여", "benefit").status_code)
+            lookup.assert_called_once_with("Form1_WelfareEquip", "benefit")
         context = json.loads(self.post.call_args.kwargs["json"]["messages"][1]["content"])
         self.assertNotIn("참고자료", context)
-        self.assertEqual("기초연금", context["답변"])
+        self.assertEqual("복지용구 추가급여", context["답변"])
 
     def testOnlyServiceAndStepReachOntology(self):
         record = {
-            "benefitId": "benefit-basic-pension", "step": "understanding",
-            "version": "demo-v1", "facts": ["심사 후 지급 여부를 정한다."],
+            "benefitId": "Form1_WelfareEquip", "step": "understanding",
+            "version": "welfare-ontology-v3-test", "facts": ["접수 후 10일 이내 처리한다."],
             "internal": "private metadata",
         }
-        self.mockJudgment("unclear", "생활비")
+        self.mockJudgment("unclear", "복지용구")
         with patch.object(knowledge, "lookupFacts", return_value=record) as lookup:
-            response = self.review("생활비 지원이요.", "understanding")
-            lookup.assert_called_once_with("benefit-basic-pension", "understanding")
+            response = self.review("복지용구를 신청하고 싶어요.", "understanding")
+            lookup.assert_called_once_with("Form1_WelfareEquip", "understanding")
         self.assertEqual(200, response.status_code)
         context = json.loads(self.post.call_args.kwargs["json"]["messages"][1]["content"])
-        self.assertEqual({"version": "demo-v1", "facts": record["facts"]}, context["참고자료"])
+        self.assertEqual({"version": "welfare-ontology-v3-test", "facts": record["facts"]}, context["참고자료"])
         self.assertNotIn("private metadata", str(context))
 
     def testNameAndIntentBypassOntology(self):
@@ -116,27 +117,93 @@ class InterviewTests(unittest.TestCase):
 
     def testInvalidKnowledgeStopsReviewBeforeModelRequest(self):
         record = {
-            "benefitId": "benefit-basic-pension", "step": "benefit",
-            "version": "demo-v1", "facts": ["생활비 지원"],
+            "benefitId": "Form1_WelfareEquip", "step": "benefit",
+            "version": "welfare-ontology-v3-test", "facts": ["복지용구 추가급여"],
         }
         for change in ({"benefitId": "other"}, {"step": "intent"}, {"version": " "},
                        {"facts": []}, {"facts": ["가" * 241]}, {"facts": ["자료"] * 9}):
             with self.subTest(change=change), patch.object(
                 knowledge, "lookupFacts", return_value={**record, **change}
             ):
-                self.assertEqual(503, self.review("기초연금", "benefit").status_code)
+                self.assertEqual(503, self.review("복지용구 추가급여", "benefit").status_code)
         with patch.object(knowledge, "lookupFacts", side_effect=knowledge.KnowledgeError):
-            self.assertEqual(503, self.review("기초연금", "benefit").status_code)
+            self.assertEqual(503, self.review("복지용구 추가급여", "benefit").status_code)
         self.post.assert_not_called()
 
     def testKnowledgeCannotReplaceAnswerEvidence(self):
         record = {
-            "benefitId": "benefit-basic-pension", "step": "understanding",
-            "version": "demo-v1", "facts": ["심사를 거칩니다."],
+            "benefitId": "Form1_WelfareEquip", "step": "understanding",
+            "version": "welfare-ontology-v3-test", "facts": ["접수 후 10일 이내 처리한다."],
         }
         self.mockJudgment("clear", record["facts"][0])
         with patch.object(knowledge, "lookupFacts", return_value=record):
             self.assertEqual(502, self.review("모릅니다.", "understanding").status_code)
+
+    def testLookupFactsReadsThreeOntologyForms(self):
+        for formId in ("Form1_WelfareEquip", "Form2_IntegratedCare", "Form3_GradeChange"):
+            for step in ("benefit", "understanding"):
+                with self.subTest(formId=formId, step=step):
+                    record = knowledge.lookupFacts(formId, step)
+                    self.assertEqual(formId, record["benefitId"])
+                    self.assertEqual(step, record["step"])
+                    self.assertTrue(record["version"].startswith("welfare-ontology-v3-"))
+                    self.assertTrue(1 <= len(record["facts"]) <= 8)
+                    self.assertTrue(all(0 < len(fact) <= 240 for fact in record["facts"]))
+        self.assertIsNone(knowledge.lookupFacts("benefit-basic-pension", "benefit"))
+        self.assertIsNone(knowledge.lookupFacts("Form1_WelfareEquip", "intent"))
+
+    def testSessionSelectionCarriesSnapshotToReviewWithoutLeakingExtraFields(self):
+        snapshot = {
+            "source": "central",
+            "serviceId": "C1",
+            "ontologyForm": "Form1_WelfareEquip",
+            "title": "복지용구 추가급여 신청",
+            "provider": "국민건강보험공단",
+            "summary": "급여확인서를 확인하고 추가급여를 신청합니다.",
+            "supportDetails": "급여확인서 미포함 품목",
+            "applicationMethod": "공단 방문",
+            "ruleSummary": "장기요양 유효 등급자 + 급여확인서 미포함 품목 또는 사용연한 내 훼손",
+            "snapshotVersion": "abc123",
+            "fetchedAt": "2026-12-19T10:00:00+09:00",
+            "internal": "must not reach LLM",
+        }
+        selected = self.client.post("/api/session", headers=self.headers, json={
+            "benefit": "Form1_WelfareEquip", "snapshot": snapshot,
+        })
+        self.assertEqual(200, selected.status_code)
+        self.assertTrue(selected.json["hasSnapshot"])
+        session = self.client.get("/api/session").json
+        self.assertEqual("복지용구 추가급여", session["benefit"])
+        self.assertEqual("C1", session["snapshot"]["serviceId"])
+
+        self.mockJudgment("clear", "복지용구 추가급여")
+        with patch.object(knowledge, "lookupFacts", return_value=None):
+            response = self.client.post("/api/review", headers=self.headers, json={
+                "step": "understanding", "text": "복지용구 추가급여를 신청할게요.",
+            })
+        self.assertEqual(200, response.status_code)
+        context = json.loads(self.post.call_args.kwargs["json"]["messages"][1]["content"])
+        self.assertEqual("C1", context["정책정보"]["serviceId"])
+        self.assertEqual("Form1_WelfareEquip", context["정책정보"]["ontologyForm"])
+        self.assertNotIn("internal", context["정책정보"])
+        self.assertNotIn("must not reach LLM", str(context))
+
+    def testSessionRejectsMismatchedOrInvalidSnapshot(self):
+        response = self.client.post("/api/session", headers=self.headers, json={
+            "benefit": "복지용구 추가급여",
+            "snapshot": {"source": "central", "serviceId": "C1",
+                         "ontologyForm": "Form2_IntegratedCare", "title": "다른 서식"},
+        })
+        self.assertEqual(400, response.status_code)
+        response = self.client.post("/api/session", headers=self.headers, json={
+            "benefit": "복지용구 추가급여",
+            "snapshot": {"source": "unknown", "serviceId": "C1",
+                         "ontologyForm": "Form1_WelfareEquip", "title": "복지용구"},
+        })
+        self.assertEqual(400, response.status_code)
+        self.assertEqual(400, self.client.post("/api/session", headers=self.headers, json={
+            "benefit": "존재하지 않는 서비스",
+        }).status_code)
 
     def testUnsupportedOutputIsNotAccepted(self):
         for state, quote in (("clear", "지금 신청해요"), ("pass", "네"), ("clear", "")):
